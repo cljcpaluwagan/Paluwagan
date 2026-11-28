@@ -29,3 +29,10 @@ All of this is enforced in the database (RLS + checked functions), not by hiding
 
 ## Builds and updates
 Push to `main`. GitHub Actions tests, builds a signed APK and a web bundle, and publishes a Release. The app checks the Release: normal updates install by themselves, only native changes ask for a new APK. See `.github/workflows/android.yml`. The repo must be public for the app to see releases, and replace `signing/paluwagan-ci.keystore` with your own key before real use (see secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`).
+
+## Paying by screenshot (GCash, Maya, banks)
+1. Run `supabase/migrations/002_payment_proofs.sql` after 001 (same project). It also creates the private `payment-proofs` picture storage.
+2. Cashier: **Home → Payment approvals**: type where members should send money (GCash number, bank account). Members see it.
+3. Member: **Home → Pay / Upload proof**: take or choose the receipt screenshot, the phone reads bank, amount and reference number (nothing leaves the phone), the member checks the boxes and sends.
+4. Cashier checks the picture against their own records and presses Approve. The month then shows as **Paid** for everyone. While waiting, every member sees "name sent ₱ via GCash, waiting for the Cashier".
+Safety: the same reference number can't be used twice; one open payment per member per month; pictures are private (only the sender and staff); the reading of the picture is a help, the Cashier's approval is what counts.

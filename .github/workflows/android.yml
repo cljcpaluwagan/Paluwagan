@@ -25,10 +25,12 @@ jobs:
       - run: npm test            # payout rules must pass before an APK is built
       - run: npx tsc --noEmit || echo "::warning::TypeScript warnings (build continues)"
       - name: Native fingerprint (changes only when the APK itself must be reinstalled)
-        run: echo "NATIVE_HASH=$(cat package.json capacitor.config.ts scripts/make-android-icons.py src/assets/logo.png | sha256sum | cut -c1-12)" >> $GITHUB_ENV
+        run: echo "NATIVE_HASH=$({ grep -hE '@capacitor|@capgo' package.json; cat capacitor.config.ts scripts/make-android-icons.py src/assets/logo.png; } | sha256sum | cut -c1-12)" >> $GITHUB_ENV
       - run: npx vite build
         env:
           VITE_NATIVE_HASH: ${{ env.NATIVE_HASH }}
+      - name: Add the receipt-reading engine (OCR) to the app
+        run: node scripts/copy-ocr-assets.mjs
       - name: Pack the web bundle for over-the-air updates
         run: cd dist && zip -qr ../dist.zip .
       - run: npx cap add android

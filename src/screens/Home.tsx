@@ -1,5 +1,6 @@
 import React from 'react';
-import { CalendarDays, FileText, Mail, Megaphone, Gift, Users, ClipboardList, Wallet } from 'lucide-react';
+import { CalendarDays, FileText, Mail, ScanLine, ClipboardCheck, Gift, Users, ClipboardList, Wallet } from 'lucide-react';
+import PendingFeed from '../components/PendingFeed';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp, Screen } from '../state/AppContext';
 import { fmtDate, fmtMonth, monthOf, peso } from '../lib/dates';
@@ -13,9 +14,10 @@ export default function Home() {
   const mine = snap.contributions.find(x => x.memberId === user.memberId && x.month === month);
   const slot = snap.slots.find(s => s.memberId === user.memberId);
   const pr = c ? progress(c, snap.eligible, snap.slots, snap.payouts) : null;
+  const waitingCount = snap.payments.filter(p => p.status === 'PENDING').length;
   const paidNow = snap.contributions.filter(x => x.month === month && x.status === 'PAID').length;
   const tiles: [typeof Mail, string, Screen][] = isMember
-    ? [[CalendarDays, 'My Payout Schedule', 'schedule'], [FileText, 'My Payment History', 'payments'], [Mail, 'Message Admin', 'messages'], [Megaphone, 'Announcements', 'messages']]
+    ? [[CalendarDays, 'My Payout Schedule', 'schedule'], [FileText, 'My Payment History', 'payments'], [Mail, 'Message Admin', 'messages'], [ScanLine, 'Pay / Upload proof', 'payproof']]
     : [[Wallet, 'Do Collection', 'collection'], [CalendarDays, 'Payout Schedule', 'schedule'], [ClipboardList, 'Cycle', 'cycle'], [Users, 'Members', 'members']];
   const st = slot ? stageText(payoutStage(slot, snap.eligible, snap.contributions, today)) : null;
   return (
@@ -30,6 +32,8 @@ export default function Home() {
         </div>
       </Card>
       <div className="tiles">{tiles.map(([I, t, to]) => <Card key={t} onClick={() => go(to)}><I /><b>{t}</b></Card>)}</div>
+      {!isMember && <Card className="next-payout" onClick={() => go('approvals')}><ClipboardCheck /><div><b>Payment approvals</b><strong>{waitingCount} waiting</strong></div></Card>}
+      <PendingFeed />
       {isMember
         ? <Card className="next-payout" onClick={() => go('schedule')}><Gift /><div><b>Next Payout</b><strong>{slot ? fmtDate(slot.date) : 'Not scheduled'}</strong></div>{st && <Pill tone={st.tone}>{st.short}</Pill>}</Card>
         : <Card className="next-payout" onClick={() => go('cycle')}><Gift /><div><b>Payout Progress</b><strong>{pr ? `${pr.paid} of ${pr.eligible} paid out (${pr.pct}%)` : '—'}</strong></div></Card>}

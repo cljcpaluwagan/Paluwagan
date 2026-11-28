@@ -1,11 +1,12 @@
 // Offline demo: same rules as the SQL functions, stored in localStorage. Used when no Supabase keys are set.
-import type { Contribution, Cycle, Member, Payout, Slot, Snapshot, User, AuditEntry, Registration, Profile, Role } from '../types';
+import type { Contribution, Cycle, Member, Payout, Slot, Snapshot, User, AuditEntry, Registration, Profile, Role, PaymentSubmission, FeedItem } from '../types';
+import { blobToDataUrl } from '../lib/image';
 import type { Repo } from './repo';
 import { assertCan } from '../lib/permissions';
 import { addMonths, monthOf, payoutDate, todayISO } from '../lib/dates';
 import { deriveStatus, generateSchedule, progress, uid, validateSchedule } from '../lib/engine';
 
-interface DB { regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
+interface DB { pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
 const KEY = 'paluwagan-demo-v1';
 export const DEMO_USERS: User[] = [
   { id: 'u-admin', name: 'Admin', role: 'ADMIN', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', approved: true, email: 'cashier@demo' },
@@ -18,7 +19,7 @@ function seed(): DB {
   const month = monthOf(todayISO());
   const cycle: Cycle = { id: 'c1', name: 'Cycle 1', status: 'ACTIVE', startMonth: month, payoutDay: 15, dueDay: 5, reminderDays: 3, perMonth: 2, contribution: 1000, scheduleFinal: true, reconciled: false, createdAt: new Date().toISOString() };
   const slots = generateSchedule({ cycleId: 'c1', startMonth: month, payoutDay: 15, perMonth: 2 }, members.map(m => m.id));
-  const contributions: Contribution[] = members.slice(0, 12).map(m => ({ id: uid(), cycleId: 'c1', memberId: m.id, month, amount: 1000, status: 'PAID', method: 'GCash', paidOn: todayISO(), confirmedBy: 'u-cashier' }));
+  const contributions: Contribution[] = members.slice(1, 13).map(m => ({ id: uid(), cycleId: 'c1', memberId: m.id, month, amount: 1000, status: 'PAID', method: 'GCash', paidOn: todayISO(), confirmedBy: 'u-cashier' }));
   return { title: 'Paluwagan', members, cycles: [cycle], cm: { c1: members.map(m => m.id) }, slots, payouts: [], contributions, audit: [] };
 }
 const read = (): DB => { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch { /* ignore */ } const d = seed(); write(d); return d; };
@@ -57,6 +58,9 @@ export function makeDemoRepo(user: User): Repo {
         contributions: d.contributions.filter(c => c.cycleId === id), audit: d.audit.slice(0, 50),
         closedCycles: d.cycles.filter(c => c.status === 'CLOSED' && c.id !== id),
         registrations: (d.regs ?? []).filter(r => r.status === 'PENDING'),
+        payments: (d.pays ?? []).filter(x => x.cycleId === id && (user.role !== 'MEMBER' || x.memberId === user.memberId)),
+        feed: (d.pays ?? []).filter(x => x.cycleId === id && (x.status === 'PENDING' || x.status === 'APPROVED')).map((x): FeedItem => ({ id: x.id, memberId: x.memberId, memberName: d.members.find(m => m.id === x.memberId)?.name ?? '?', month: x.month, method: x.method, amount: x.amount, status: x.status, submittedAt: x.submittedAt })),
+        payInfo: d.payInfo ?? null,
       } as Snapshot;
     },
     addMember: n => tx(d => {
@@ -141,6 +145,37 @@ export function makeDemoRepo(user: User): Repo {
       c.status = 'CLOSED'; log(d, 'cycle.close', { id });
     }),
     setBranding: a => tx(d => { assertCan(user.role, 'settings.general'); if ('logo' in a) d.logo = a.logo ?? null; if ('background' in a) d.bg = a.background ?? null; log(d, 'settings.branding', Object.keys(a)); }),
+    submitPayment: async a => {
+      assertCan(user.role, 'payment.submit'); if (!user.memberId) throw new Error('Only an approved member can send a payment');
+      const proof = a.proof ? await blobToDataUrl(a.proof) : undefined;
+      await tx(d => {
+        const c = cyc(d, a.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
+        const ref = a.reference.trim(), norm = (s: string) => s.replace(/[^a-z0-9]/gi, '').toLowerCase();
+        if (ref.length < 4) throw new Error('Enter the reference number from your receipt');
+        if (!(a.amount > 0)) throw new Error('Enter the amount you sent');
+        const all = d.pays ?? [];
+        if (all.some(x => x.status !== 'REJECTED' && norm(x.reference) === norm(ref))) throw new Error('That reference number was already used, or you already have a payment waiting for this month');
+        if (all.some(x => x.cycleId === c.id && x.memberId === user.memberId && x.month === a.month && x.status !== 'REJECTED')) throw new Error('That reference number was already used, or you already have a payment waiting for this month');
+        if (d.contributions.some(k => k.cycleId === c.id && k.memberId === user.memberId && k.month === a.month && k.status === 'PAID')) throw new Error('That month is already paid');
+        const id = uid(); (d.pays ||= []).unshift({ id, cycleId: c.id, memberId: user.memberId!, month: a.month, method: a.method, amount: a.amount, reference: ref, paidAt: a.paidAt, proofPath: proof ? id : undefined, status: 'PENDING', submittedAt: new Date().toISOString() });
+        if (proof) (d.proofs ||= {})[id] = proof; log(d, 'payment.submit', { id, month: a.month, amount: a.amount });
+      });
+    },
+    approvePayment: (id, force) => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
+      const c = cyc(d, s.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
+      if (s.amount < c.contribution && !force) throw new Error(`The amount is less than the monthly contribution (${c.contribution}). Reject it, or approve with override.`);
+      const i = d.contributions.findIndex(k => k.cycleId === c.id && k.memberId === s.memberId && k.month === s.month);
+      const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: s.memberId, month: s.month, amount: c.contribution, status: 'PAID', method: s.method, paidOn: s.paidAt ?? todayISO(), confirmedBy: user.id };
+      if (i >= 0) d.contributions[i] = row; else d.contributions.push(row);
+      s.status = 'APPROVED'; s.decidedAt = new Date().toISOString(); log(d, 'payment.approve', { id, member: s.memberId, month: s.month });
+    }),
+    rejectPayment: (id, reason) => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
+      s.status = 'REJECTED'; s.decidedAt = new Date().toISOString(); s.rejectReason = reason.slice(0, 200); log(d, 'payment.reject', { id });
+    }),
+    proofUrl: async path => { const d = read(); const u = d.proofs?.[path]; if (!u) throw new Error('No picture saved'); return u; },
+    setPayInfo: t => tx(d => { assertCan(user.role, 'contribution.confirm'); d.payInfo = t.slice(0, 600); log(d, 'settings.pay_info', {}); }),
     updateMyProfile: a => tx(d => {
       const name = a.name.trim(); if (name.length < 2 || name.length > 80) throw new Error('Name must be 2-80 characters');
       (d.prof ||= {})[user.id] = { name, phone: a.phone?.trim() || undefined }; log(d, 'profile.update', { user: user.id });

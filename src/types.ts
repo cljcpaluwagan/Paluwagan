@@ -5,6 +5,8 @@ export type SlotStatus = 'SCHEDULED' | 'READY_FOR_RELEASE' | 'RELEASED';
 
 export interface User { id: string; name: string; role: Role; memberId?: string; phone?: string; email?: string; approved: boolean }   // approved = staff, or a member linked by Admin/Cashier
 export interface Registration { id: string; userId: string; name: string; phone?: string; email?: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; createdAt: string }
+export interface PaymentSubmission { id: string; cycleId: string; memberId: string; month: string; method: string; amount: number; reference: string; paidAt?: string; proofPath?: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; submittedAt: string; decidedAt?: string; rejectReason?: string }
+export interface FeedItem { id: string; memberId: string; memberName: string; month: string; method: string; amount: number; status: 'PENDING' | 'APPROVED' | 'REJECTED'; submittedAt: string }
 export interface Profile { id: string; name: string; phone?: string; email?: string; role: Role; memberId?: string }
 export interface Member { id: string; name: string; archived: boolean; pendingDecision: boolean; linked?: boolean }
 export interface Cycle {
@@ -43,6 +45,9 @@ export interface Snapshot {
   contributions: Contribution[];
   audit: AuditEntry[];
   closedCycles: Cycle[];
+  payments: PaymentSubmission[];   // staff: everyone's; member: only their own
+  feed: FeedItem[];                // what every member may see: who sent money, how, how much
+  payInfo?: string | null;         // where to send the money
   registrations: Registration[];   // pending sign-ups (staff only)
   logo?: string | null;        // uploaded group logo (data URL)
   background?: string | null;  // uploaded app background (data URL)

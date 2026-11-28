@@ -37,7 +37,7 @@ export default function Schedule() {
                 <div key={s.id}>
                   <div className={'person' + (s.memberId === user.memberId ? ' me' : '')}><span className="mini-avatar">{nameOf(s.memberId)[0]}</span><span>{nameOf(s.memberId)}<small> · {fmtDate(s.date)}</small></span>
                     {running && can(user.role, 'payout.release') && canRelease(i, s, today) ? <Btn onClick={() => release(s)}>Release</Btn> : <Pill tone={t.tone}>{t.short}</Pill>}</div>
-                  {i.stage !== 'RELEASED' && i.stage !== 'SCHEDULED' && <small className="stage-note">{t.long}</small>}
+                  {i.stage !== 'RELEASED' && i.stage !== 'SCHEDULED' && <small className="stage-note">{t.long}{i.stage === 'WAITING_PAYMENTS' && snap.feed.filter(x => x.status === 'PENDING' && x.month === s.month).length > 0 ? ` · ${snap.feed.filter(x => x.status === 'PENDING' && x.month === s.month).length} sent, waiting for the Cashier` : ''}</small>}
                 </div>);
             })}</div></div>
         </Card>))}

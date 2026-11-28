@@ -6,7 +6,7 @@ import { makeDemoRepo, DEMO_USERS, getDemoUser } from '../data/demoRepo';
 import { currentUser, makeSupabaseRepo, signOut } from '../data/supabaseRepo';
 import { todayISO } from '../lib/dates';
 
-export type Screen = 'login' | 'register' | 'pending' | 'home' | 'payments' | 'collection' | 'schedule' | 'reports' | 'messages' | 'settings' | 'payoutSettings' | 'cycle' | 'members' | 'branding' | 'profile' | 'users';
+export type Screen = 'login' | 'register' | 'pending' | 'home' | 'payments' | 'collection' | 'schedule' | 'reports' | 'messages' | 'settings' | 'payoutSettings' | 'cycle' | 'members' | 'branding' | 'profile' | 'users' | 'payproof' | 'approvals';
 interface Ctx {
   brand: { logo: string | null; bg: string | null };
   user: User | null; snap: Snapshot | null; screen: Screen; today: string; busy: boolean; toast: string;

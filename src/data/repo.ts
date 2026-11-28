@@ -15,6 +15,11 @@ export interface Repo {
   rejectReview(cycleId: string, reason: string): Promise<void>;
   closeCycle(cycleId: string): Promise<void>;
   setTitle(t: string): Promise<void>;
+  submitPayment(a: { cycleId: string; month: string; method: string; amount: number; reference: string; paidAt?: string; proof?: Blob }): Promise<void>;
+  approvePayment(id: string, force?: boolean): Promise<void>;
+  rejectPayment(id: string, reason: string): Promise<void>;
+  proofUrl(path: string): Promise<string>;
+  setPayInfo(text: string): Promise<void>;
   updateMyProfile(a: { name: string; phone?: string }): Promise<void>;
   listUsers(): Promise<Profile[]>;                      // Admin
   setRole(userId: string, role: Role): Promise<void>;   // Admin

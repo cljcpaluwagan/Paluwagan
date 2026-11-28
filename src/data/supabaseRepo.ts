@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Contribution, Cycle, Member, Payout, Profile, Registration, Role, Slot, Snapshot, User } from '../types';
+import type { Contribution, Cycle, FeedItem, Member, PaymentSubmission, Payout, Profile, Registration, Role, Slot, Snapshot, User } from '../types';
 import type { Repo } from './repo';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
 
@@ -29,7 +29,7 @@ export async function currentUser(id?: string): Promise<User> {
 
 const cycleOf = (c: any): Cycle => ({ id: c.id, name: c.name, status: c.status, startMonth: c.start_month, payoutDay: c.payout_day, dueDay: c.due_day, reminderDays: c.reminder_days, perMonth: c.per_month, contribution: Number(c.contribution), scheduleFinal: c.schedule_final, reconciled: c.reconciled, reviewNote: c.review_note ?? undefined, createdAt: c.created_at });
 
-export function makeSupabaseRepo(_user: User): Repo {
+export function makeSupabaseRepo(_user: User): Repo {   // payments need supabase/migrations/002_payment_proofs.sql; without it they simply show as empty
   return {
     async load() {
       const cycles = ok(await supabase.from('cycles').select('*').order('created_at', { ascending: false })).map(cycleOf);
@@ -39,12 +39,14 @@ export function makeSupabaseRepo(_user: User): Repo {
         cur = cycleOf(ok(await supabase.from('cycles').select('*').eq('id', cur.id).single()));
       }
       const id = cur?.id ?? '00000000-0000-0000-0000-000000000000';
-      const [st, mem, cm, sl, px, co, au, pr, rg] = await Promise.all([
+      const [st, mem, cm, sl, px, co, au, pr, rg, py, fd] = await Promise.all([
         supabase.from('app_settings').select('*').single(), supabase.from('members').select('*').order('full_name'),
         supabase.from('cycle_members').select('member_id').eq('cycle_id', id), supabase.from('payout_schedule').select('*').eq('cycle_id', id).order('payout_date'),
         supabase.from('payout_transactions').select('*').eq('cycle_id', id), supabase.from('contributions').select('*').eq('cycle_id', id),
         supabase.from('audit_logs').select('*').order('at', { ascending: false }).limit(50), supabase.from('profiles').select('id, full_name, member_id'),
         supabase.from('registrations').select('*').eq('status', 'PENDING').order('created_at'),
+        supabase.from('payment_submissions').select('*').eq('cycle_id', id).order('submitted_at', { ascending: false }).limit(150),
+        supabase.rpc('payment_feed', { p_cycle: id }),
       ]);
       const names = new Map((pr.data || []).map((p: any) => [p.id, p.full_name]));
       const linked = new Set((pr.data || []).map((p: any) => p.member_id).filter(Boolean));
@@ -57,6 +59,9 @@ export function makeSupabaseRepo(_user: User): Repo {
         contributions: (co.data || []).map((c: any): Contribution => ({ id: c.id, cycleId: c.cycle_id, memberId: c.member_id, month: c.month, amount: Number(c.amount), status: c.status, method: c.method ?? undefined, paidOn: c.paid_on ?? undefined, confirmedBy: c.confirmed_by ?? undefined })),
         audit: (au.data || []).map((a: any) => ({ id: String(a.id), at: a.at, userId: a.user_id, userName: names.get(a.user_id), action: a.action, detail: JSON.stringify(a.detail) })),
         closedCycles: cycles.filter(c => c.status === 'CLOSED' && c.id !== cur?.id),
+        payments: (py.data || []).map((x: any): PaymentSubmission => ({ id: x.id, cycleId: x.cycle_id, memberId: x.member_id, month: x.month, method: x.method, amount: Number(x.amount), reference: x.reference, paidAt: x.paid_at ?? undefined, proofPath: x.proof_path ?? undefined, status: x.status, submittedAt: x.submitted_at, decidedAt: x.decided_at ?? undefined, rejectReason: x.reject_reason ?? undefined })),
+        feed: ((fd.data as any[]) || []).map((x): FeedItem => ({ id: x.id, memberId: x.member_id, memberName: x.member_name, month: x.month, method: x.method, amount: Number(x.amount), status: x.status, submittedAt: x.submitted_at })),
+        payInfo: (st.data as any)?.pay_info ?? null,
         registrations: (rg.data || []).map((r: any): Registration => ({ id: r.id, userId: r.user_id, name: r.full_name, phone: r.phone ?? undefined, email: r.email ?? undefined, status: r.status, createdAt: r.created_at })),
       } as Snapshot;
     },
@@ -76,6 +81,20 @@ export function makeSupabaseRepo(_user: User): Repo {
       const r = await supabase.from('app_settings').update(u).eq('id', 1); if (r.error) throw new Error(r.error.message);
     },
     async setTitle(t) { const r = await supabase.from('app_settings').update({ title: t }).eq('id', 1); if (r.error) throw new Error(r.error.message); },
+    async submitPayment(a) {
+      let path: string | null = null;
+      if (a.proof) {
+        path = `${_user.id}/${(globalThis as any).crypto?.randomUUID?.() ?? Date.now()}.jpg`;
+        const up = await supabase.storage.from('payment-proofs').upload(path, a.proof, { contentType: 'image/jpeg', upsert: false });
+        if (up.error) throw new Error('Could not upload the picture: ' + up.error.message);
+      }
+      try { await rpc('submit_payment', { p_cycle: a.cycleId, p_month: a.month, p_method: a.method, p_amount: a.amount, p_reference: a.reference, p_paid_at: a.paidAt ?? null, p_proof_path: path }); }
+      catch (e) { if (path) await supabase.storage.from('payment-proofs').remove([path]); throw e; }   // do not leave a picture behind if the payment was refused
+    },
+    approvePayment: (id, force) => rpc('approve_payment', { p_id: id, p_force: !!force }),
+    rejectPayment: (id, reason) => rpc('reject_payment', { p_id: id, p_reason: reason }),
+    async proofUrl(path) { const r = await supabase.storage.from('payment-proofs').createSignedUrl(path, 120); if (r.error || !r.data) throw new Error('Could not open the picture'); return r.data.signedUrl; },
+    setPayInfo: t => rpc('set_pay_info', { p_text: t }),
     updateMyProfile: a => rpc('update_my_profile', { p_name: a.name, p_phone: a.phone ?? null }),
     async listUsers() {
       const r = await supabase.rpc('admin_list_users'); if (r.error) throw new Error(r.error.message);

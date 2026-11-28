@@ -25,6 +25,7 @@ export default function Payments() {
         </Card>
         <Card className="due"><CalendarDays /><div><b>Next Due</b><strong>{c ? fmtDate(payoutDate(due, c.dueDay)) : '—'}</strong></div><Pill tone="blue">{paidMonths.has(month) ? 'Upcoming' : 'Due'}</Pill></Card>
         <Card className="reminder"><Info /><div><b>Payment Reminder</b><p>Please settle your monthly contribution before the due date{c ? ` (reminder ${c.reminderDays} days before)` : ''}.</p></div></Card>
+        <button className="wide" onClick={() => go('payproof')}>Pay / Upload proof</button>
         <button className="wide" onClick={() => go('messages')}><Send /> Message Admin</button>
       </> : mine.length === 0 ? <Card><p className="muted">No payments recorded yet.</p></Card> : mine.map(x => (
         <Card key={x.id}><div className="between"><b>{fmtMonth(x.month)}</b>{x.status === 'PAID' ? <Pill>✓ Paid</Pill> : <Pill tone="orange">Pending</Pill>}</div><p>{peso(x.amount)} · {x.method ?? '—'} · {x.paidOn ? fmtDate(x.paidOn) : '—'}</p></Card>
