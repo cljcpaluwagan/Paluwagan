@@ -3,6 +3,7 @@ import { CalendarDays, Info, Send } from 'lucide-react';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { monthBalance } from '../lib/balance';
+import { PayAccountView } from '../components/PayAccount';
 import { fmtDate, fmtMonth, monthOf, payoutDate, peso, addMonths } from '../lib/dates';
 
 export default function Payments() {
@@ -29,6 +30,7 @@ export default function Payments() {
         </Card>
         <Card className="due"><CalendarDays /><div><b>Next Due</b><strong>{c ? fmtDate(payoutDate(due, c.dueDay)) : '—'}</strong></div><Pill tone="blue">{paidMonths.has(month) ? 'Upcoming' : 'Due'}</Pill></Card>
         <Card className="reminder"><Info /><div><b>Payment Reminder</b><p>Please settle your monthly contribution before the due date{c ? ` (reminder ${c.reminderDays} days before)` : ''}.</p></div></Card>
+        {snap.payAccount && <Card className="form"><b>Cashier {snap.payAccount.method} number &amp; QR</b><PayAccountView /></Card>}
         <button className="wide" onClick={() => go('payproof')}>Pay / Upload proof</button>
         <button className="wide" onClick={() => go('messages')}><Send /> Message Admin</button>
       </> : mine.length === 0 && partials.length === 0 ? <Card><p className="muted">No payments recorded yet.</p></Card> : <>{partials.map(x => <Card key={'p' + x.m}><div className="between"><b>{fmtMonth(x.m)}</b><Pill tone="orange">Partial</Pill></div><p>Paid {peso(x.b.paid)} · Balance {peso(x.b.balance)}</p></Card>)}{mine.map(x => (

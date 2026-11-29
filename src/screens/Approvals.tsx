@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { Btn, Field, Note, Title } from '../components/ui';
-import { PayAccountForm } from '../components/PayAccount';
+import { PayAccountForm, PayAccountView } from '../components/PayAccount';
 import { can } from '../lib/permissions';
 import { fmtDate, fmtMonth, peso } from '../lib/dates';
 import type { PaymentSubmission } from '../types';
@@ -36,23 +36,28 @@ function ApprovalCard({ p, contribution }: { p: PaymentSubmission; contribution:
 
 export default function Approvals() {
   const { user, snap, run, nameOf } = useApp();
-  const [info, setInfo] = useState(snap?.payInfo ?? '');
+  const [info, setInfo] = useState(snap?.payInfo ?? ''); const [tab, setTab] = useState<'approvals' | 'cashier'>('approvals');
   if (!user || !snap) return null;
   if (!can(user.role, 'contribution.confirm')) return <Phone title="Payment approvals" active={1} back><Note tone="warn">Only the Cashier or Admin can approve payments.</Note></Phone>;
   const c = snap.cycle;
   const pending = snap.payments.filter(p => p.status === 'PENDING'), decided = snap.payments.filter(p => p.status !== 'PENDING').slice(0, 10);
   return (
     <Phone title="Payment approvals" active={1} back>
-      <PayAccountForm />
-      <Card className="form"><Field label="Extra notes for members (optional)"><textarea value={info} maxLength={600} placeholder="GCash 09XX XXX XXXX – Juan Dela Cruz&#10;BPI 1234 5678 90 – Paluwagan" onChange={e => setInfo(e.target.value)} /></Field>
-        <Btn tone="ghost" onClick={() => run(r => r.setPayInfo(info), 'Saved')}>Save</Btn></Card>
-      <Note>Check each reference number and amount against your own GCash, Maya or bank records before you approve. The numbers were read automatically from the receipt and can be wrong. Your own payment is approved by the other staff member.</Note>
-      <Title>Waiting for approval ({pending.length})</Title>
-      {c ? pending.map(p => <ApprovalCard key={p.id} p={p} contribution={c.contribution} />) : null}
-      {pending.length === 0 && <Card><p className="muted">Nothing is waiting.</p></Card>}
-      {decided.length > 0 && <><Title>Recently decided</Title>{decided.map(p => (
-        <Card key={p.id} className="mrow"><div className="mrow-in"><div className="mrow-info"><b>{nameOf(p.memberId)} · {peso(p.amount)}</b><small className="muted">{fmtMonth(p.month)} · {p.method}{p.rejectReason ? ` · ${p.rejectReason}` : ''}</small></div>
-          <Pill tone={p.status === 'APPROVED' ? 'green' : 'orange'}>{p.status === 'APPROVED' ? 'Approved ✓' : 'Rejected'}</Pill></div></Card>))}</>}
+      <div className="tabs"><span onClick={() => setTab('approvals')}>{tab === 'approvals' ? <b>Approvals{pending.length ? ` (${pending.length})` : ''}</b> : `Approvals${pending.length ? ` (${pending.length})` : ''}`}</span><span onClick={() => setTab('cashier')}>{tab === 'cashier' ? <b>Cashier</b> : 'Cashier'}</span></div>
+      {tab === 'cashier' ? <>
+        <PayAccountForm />
+        <Card className="form"><Field label="Extra notes for members (optional)"><textarea value={info} maxLength={600} placeholder="GCash 09XX XXX XXXX – Juan Dela Cruz&#10;BPI 1234 5678 90 – Paluwagan" onChange={e => setInfo(e.target.value)} /></Field>
+          <Btn tone="ghost" onClick={() => run(r => r.setPayInfo(info), 'Saved')}>Save</Btn></Card>
+        {snap.payAccount && <><Title>What members see</Title><Card className="form"><PayAccountView /></Card></>}
+      </> : <>
+        <Note>Check each reference number and amount against your own GCash, Maya or bank records before you approve. The numbers were read automatically from the receipt and can be wrong. Your own payment is approved by the other staff member.</Note>
+        <Title>Waiting for approval ({pending.length})</Title>
+        {c ? pending.map(p => <ApprovalCard key={p.id} p={p} contribution={c.contribution} />) : null}
+        {pending.length === 0 && <Card><p className="muted">Nothing is waiting.</p></Card>}
+        {decided.length > 0 && <><Title>Recently decided</Title>{decided.map(p => (
+          <Card key={p.id} className="mrow"><div className="mrow-in"><div className="mrow-info"><b>{nameOf(p.memberId)} · {peso(p.amount)}</b><small className="muted">{fmtMonth(p.month)} · {p.method}{p.rejectReason ? ` · ${p.rejectReason}` : ''}</small></div>
+            <Pill tone={p.status === 'APPROVED' ? 'green' : 'orange'}>{p.status === 'APPROVED' ? 'Approved ✓' : 'Rejected'}</Pill></div></Card>))}</>}
+      </>}
     </Phone>
   );
 }

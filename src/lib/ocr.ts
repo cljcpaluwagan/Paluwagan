@@ -14,12 +14,15 @@ const START_SHARE = 0.3;
 function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise<T>((ok, bad) => { const t = setTimeout(() => bad(new Error(what + ' took too long')), ms); p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); bad(e); }); });
 }
-/** Fails fast (and says why) when the reading engine files are not inside this build of the app. */
+/** Fails fast (and says why) when the reading engine files are not inside this build of the app. Uses GET and drops the body, because some WebViews answer HEAD with 404. */
+async function exists(f: string): Promise<boolean> {
+  const ctl = new AbortController();
+  try { const r = await fetch(`${BASE}/${f}`, { signal: ctl.signal, cache: 'no-store' }); const ct = r.headers.get('content-type') || ''; return r.ok && !/text\/html/.test(ct); }   // an SPA fallback page (html) also means "not there"
+  catch { return true; /* cannot check: let the engine try */ }
+  finally { ctl.abort(); }
+}
 async function checkFiles() {
-  for (const f of ['worker.min.js', 'eng.traineddata.gz']) {
-    let missing = false; try { missing = (await fetch(`${BASE}/${f}`, { method: 'HEAD' })).status === 404; } catch { /* cannot check: let the engine try */ }
-    if (missing) throw new Error(`The reading engine is not in this version of the app (${f} is missing)`);
-  }
+  for (const f of ['worker.min.js', 'eng.traineddata']) if (!(await exists(f))) throw new Error(`The reading engine is not in this version of the app (${f} is missing)`);
 }
 
 /** Scans a receipt picture and returns the bank, amount, reference and date it found. Stops as soon as bank, amount and reference are all found.
@@ -31,7 +34,7 @@ export async function scanReceipt(picked: Blob, onProgress?: (p: number) => void
     const { createWorker } = await import('tesseract.js');
     let pass = -1;
     const worker = await withTimeout(createWorker('eng', 1, {
-      workerPath: `${BASE}/worker.min.js`, corePath: BASE, langPath: BASE, gzip: true, workerBlobURL: false, cacheMethod: 'none',
+      workerPath: `${BASE}/worker.min.js`, corePath: BASE, langPath: BASE, gzip: false, workerBlobURL: false, cacheMethod: 'none',
       logger: (m: any) => {
         if (pass < 0) {   // starting up: core -> language data -> ready
           const s = String(m.status || ''), q = typeof m.progress === 'number' ? m.progress : 0;

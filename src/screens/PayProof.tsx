@@ -76,7 +76,7 @@ export default function PayProof() {
   };
   return (
     <Phone title="Pay by bank / e-wallet" active={1} back>
-      <Card className="form"><b>1. Send the money</b>
+      <Card className="form"><b>1. Send the money to the Cashier</b>
         <PayAccountView />
         {(snap.payInfo?.trim() || !snap.payAccount) && <small className="pre">{snap.payInfo?.trim() ? snap.payInfo : 'Ask the Cashier where to send your payment (GCash, Maya or bank transfer).'}</small>}
         <small className="muted">Monthly contribution: {peso(c.contribution)}</small>
