@@ -10,3 +10,15 @@ export function monthRange(start: string, end: string): string[] {
   while (y < ey || (y === ey && m <= em)) { out.push(`${y}-${String(m).padStart(2, '0')}`); m++; if (m > 12) { m = 1; y++; } if (out.length > 120) break; }
   return out;
 }
+
+/** Full-screen loading box. Blocks taps while the app is busy reading a picture. progress is 0 to 1 (leave out for a plain spinner). */
+export const LoadingModal = ({ title, hint, progress }: { title: string; hint?: string; progress?: number }) => (
+  <div className="modal-back" role="alertdialog" aria-busy="true" aria-label={title}>
+    <div className="modal-box"><div className="spinner" />
+      <b>{title}</b>
+      {progress !== undefined && <><div className="progress"><i style={{ width: Math.round(progress * 100) + '%' }} /></div><small className="muted">{Math.round(progress * 100)}%</small></>}
+      {hint && <small className="muted">{hint}</small>}</div>
+  </div>
+);
+/** Gray picture shown until a real one is added. */
+export const GrayImage = ({ icon, label, square }: { icon: React.ReactNode; label: string; square?: boolean }) => <div className={'gray-img' + (square ? ' square' : '')}>{icon}<small>{label}</small></div>;

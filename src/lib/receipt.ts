@@ -65,3 +65,19 @@ export function mergeReceipts(a: ParsedReceipt, b: ParsedReceipt): ParsedReceipt
   return { method: a.method ?? b.method, amount: a.amount ?? b.amount, reference: a.reference ?? b.reference, paidAt: a.paidAt ?? b.paidAt };
 }
 export const receiptComplete = (r: ParsedReceipt) => !!r.method && r.amount !== undefined && !!r.reference;
+
+/** A box in the picture, as fractions (0 to 1) of its width and height. */
+export interface Box { x: number; y: number; w: number; h: number }
+export interface OcrLine { text: string; bbox: { x0: number; y0: number; x1: number; y1: number } }
+
+/** Finds the lines of the Reference number and the date, and returns one box around them (pixels of the scanned picture). Used to zoom the preview to what matters. */
+export function findFocusBox(lines: OcrLine[], r: ParsedReceipt): { x0: number; y0: number; x1: number; y1: number } | undefined {
+  const clean = (t: string) => t.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const hit = lines.filter(l => {
+    if (!l.bbox || !l.text.trim()) return false;
+    const refLine = /\bref(?:erence)?\b/i.test(l.text) || (!!r.reference && r.reference.length >= 6 && clean(l.text).includes(r.reference));
+    return refLine || (!!r.paidAt && detectDate(l.text) === r.paidAt);
+  });
+  if (!hit.length) return undefined;
+  return { x0: Math.min(...hit.map(l => l.bbox.x0)), y0: Math.min(...hit.map(l => l.bbox.y0)), x1: Math.max(...hit.map(l => l.bbox.x1)), y1: Math.max(...hit.map(l => l.bbox.y1)) };
+}

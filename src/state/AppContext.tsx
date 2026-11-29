@@ -5,6 +5,7 @@ import { DEMO_MODE, IDLE_MINUTES } from '../config';
 import { makeDemoRepo, DEMO_USERS, getDemoUser } from '../data/demoRepo';
 import { currentUser, makeSupabaseRepo, signOut } from '../data/supabaseRepo';
 import { todayISO } from '../lib/dates';
+import { Capacitor } from '@capacitor/core';
 
 export type Screen = 'login' | 'register' | 'pending' | 'home' | 'payments' | 'collection' | 'schedule' | 'reports' | 'messages' | 'settings' | 'payoutSettings' | 'cycle' | 'members' | 'branding' | 'profile' | 'users' | 'payproof' | 'approvals';
 interface Ctx {
@@ -16,6 +17,10 @@ interface Ctx {
   run(fn: (r: Repo) => Promise<void>, okMsg?: string): Promise<boolean>;
   notify(m: string): void; reload(): Promise<void>; nameOf(id: string): string;
 }
+const NAVKEY = 'paluwagan-nav';
+const ALL: Screen[] = ['home', 'payments', 'collection', 'schedule', 'reports', 'messages', 'settings', 'payoutSettings', 'cycle', 'members', 'branding', 'profile', 'users', 'payproof', 'approvals'];
+/** The screens the person had open last time, so the app comes back where they left off (never login / register / pending). */
+const readNav = (): Screen[] => { try { const a = JSON.parse(localStorage.getItem(NAVKEY) || '[]'); return Array.isArray(a) ? a.filter((x: Screen) => ALL.includes(x)).slice(-30) : []; } catch { return []; } };
 const BKEY = 'paluwagan-branding';
 const readBrand = (): { logo: string | null; bg: string | null } => { try { return JSON.parse(localStorage.getItem(BKEY) || '') || { logo: null, bg: null }; } catch { return { logo: null, bg: null }; } };
 const C = createContext<Ctx>(null as unknown as Ctx);
@@ -32,6 +37,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const repo = useRef<Repo | null>(null);
   const timer = useRef<number>();
   const lastActive = useRef(Date.now());
+  const stackRef = useRef<Screen[]>(stack); stackRef.current = stack;
+  const userRef = useRef<User | null>(user); userRef.current = user;
 
   const notify = useCallback((m: string) => { setToast(m); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(''), 3800); }, []);
   const reload = useCallback(async () => {
@@ -52,7 +59,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [reload]);
   const logout = useCallback(async () => {
     try { if (!DEMO_MODE) await signOut(); } catch { /* offline: still clear this device */ }
-    try { localStorage.removeItem('paluwagan-demo-user'); } catch { /* ignore */ }
+    try { localStorage.removeItem('paluwagan-demo-user'); localStorage.removeItem(NAVKEY); } catch { /* ignore */ }
     repo.current = null; setUser(null); setSnap(null); setStack(['login']);
   }, []);
   /** Re-reads the account (name, role, approval) from the server. Moves a member from "waiting" to the app once approved. */
@@ -70,8 +77,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { // restore session
     (async () => {
       try {
-        if (DEMO_MODE) { const id = localStorage.getItem('paluwagan-demo-user'); const u = id ? getDemoUser(id) : null; if (u) await login(u); }
-        else await login(await currentUser());
+        let u: User | null = null;
+        if (DEMO_MODE) { const id = localStorage.getItem('paluwagan-demo-user'); u = id ? getDemoUser(id) : null; }
+        else u = await currentUser();
+        if (!u) return;
+        const saved = readNav(); await login(u);
+        if (u.approved && saved.length) setStack(saved);   // back to the last screen / tab that was open
       } catch { /* not signed in */ }
     })();
   }, [login]);
@@ -100,8 +111,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     finally { setBusy(false); }
   }, [reload, notify]);
 
-  const go = useCallback((s: Screen, reset = false) => setStack(st => (reset ? [s] : st[st.length - 1] === s ? st : [...st, s])), []);
+  useEffect(() => { if (user?.approved) try { localStorage.setItem(NAVKEY, JSON.stringify(stack.slice(-30))); } catch { /* ignore */ } }, [stack, user]);
+  const go = useCallback((s: Screen, reset = false) => setStack(st => (reset ? [s] : st[st.length - 1] === s ? st : [...st, s].slice(-30))), []);
   const back = useCallback(() => setStack(st => (st.length > 1 ? st.slice(0, -1) : [user ? 'home' : 'login'])), [user]);
+  useEffect(() => { // phone's Back button: go to the screen / tab opened before this one; only leave the app from Home
+    if (!Capacitor.isNativePlatform()) return;
+    let dead = false, handle: { remove: () => void } | undefined;
+    import('@capacitor/app').then(({ App }) => App.addListener('backButton', () => {
+      const st = stackRef.current, root = userRef.current ? 'home' : 'login';
+      if (st.length > 1 || st[0] !== root) back(); else App.exitApp();
+    }).then(h => { if (dead) h.remove(); else handle = h; })).catch(() => { /* browser */ });
+    return () => { dead = true; handle?.remove(); };
+  }, [back]);
   const nameOf = useCallback((id: string) => snap?.members.find(m => m.id === id)?.name ?? 'Unknown member', [snap]);
 
   return <C.Provider value={{ brand, user, snap, screen: stack[stack.length - 1], today, busy, toast, repo: repo.current, go, back, login, logout, refreshUser, run, notify, reload, nameOf }}>{children}</C.Provider>;

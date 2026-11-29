@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon } from 'lucide-react';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
-import { Btn, Field, Note, Title, monthRange } from '../components/ui';
+import { Btn, Field, GrayImage, LoadingModal, Note, Title, monthRange } from '../components/ui';
+import { cropImage } from '../lib/image';
 import { scanReceipt } from '../lib/ocr';
 import { METHODS } from '../lib/receipt';
 import { PayAccountView } from '../components/PayAccount';
@@ -12,11 +13,11 @@ import { can } from '../lib/permissions';
 export default function PayProof() {
   const { user, snap, today, run, notify } = useApp();
   const [month, setMonth] = useState(monthOf(today));
-  const [preview, setPreview] = useState('');
+  const [preview, setPreview] = useState(''); const [crop, setCrop] = useState(''); const [whole, setWhole] = useState(false);   // crop = zoomed to the reference + date
   const [reading, setReading] = useState(false); const [prog, setProg] = useState(0); const [msg, setMsg] = useState('');
   const [f, setF] = useState({ method: '', amount: '', reference: '', paidAt: '' });   // paidAt is read from the receipt, there is no box for it
-  const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null), url = useRef('');
-  useEffect(() => () => { if (url.current) URL.revokeObjectURL(url.current); }, []);   // the picture only lives while this screen is open
+  const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null), url = useRef(''), cropUrl = useRef('');
+  useEffect(() => () => { if (url.current) URL.revokeObjectURL(url.current); if (cropUrl.current) URL.revokeObjectURL(cropUrl.current); }, []);   // the picture only lives while this screen is open
   if (!user || !snap) return null;
   const c = snap.cycle;
   if (!can(user.role, 'payment.submit')) return <Phone title="Pay by bank / e-wallet" active={1} back><Note>Your role cannot send payments here.</Note></Phone>;
@@ -29,7 +30,7 @@ export default function PayProof() {
   const months = monthRange(c.startMonth, [c.startMonth, monthOf(today)].sort().reverse()[0]).filter(m => !taken.has(m));
   const chosen = months.includes(month) ? month : months[0];
 
-  const clearPicture = () => { if (url.current) URL.revokeObjectURL(url.current); url.current = ''; setPreview(''); };
+  const clearPicture = () => { if (url.current) URL.revokeObjectURL(url.current); if (cropUrl.current) URL.revokeObjectURL(cropUrl.current); url.current = ''; cropUrl.current = ''; setPreview(''); setCrop(''); setWhole(false); };
   /** The picture is only used to read the details. It is never uploaded or saved. */
   const pick = async (picked?: File) => {
     if (!picked) return;
@@ -37,6 +38,7 @@ export default function PayProof() {
     clearPicture(); url.current = URL.createObjectURL(picked); setPreview(url.current);
     try {
       const r = await scanReceipt(picked, setProg);
+      if (r.focus) { try { cropUrl.current = URL.createObjectURL(await cropImage(picked, r.focus)); setCrop(cropUrl.current); } catch { /* keep the whole picture */ } }   // auto zoom to the reference number and date
       setF({ method: r.method ?? '', amount: r.amount !== undefined ? String(r.amount) : '', reference: r.reference ?? '', paidAt: r.paidAt ?? '' });   // fills the boxes (a new picture replaces the old details)
       const found = [r.method, r.amount, r.reference].filter(x => x !== undefined).length;
       setMsg((found === 3 ? 'Filled in from your receipt. Please check every box before sending.' : 'We could only read part of it. Please fill in the empty boxes.') + (r.paidAt ? ` Receipt date: ${fmtDate(r.paidAt)}.` : ' No date found, so today is used.'));
@@ -64,8 +66,11 @@ export default function PayProof() {
         <div className="btn-row"><Btn onClick={() => cam.current?.click()} disabled={reading}><Camera size={16} /> Take photo</Btn><Btn tone="ghost" onClick={() => gal.current?.click()} disabled={reading}><ImageIcon size={16} /> Choose</Btn></div>
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
         <input ref={gal} type="file" accept="image/*" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-        {reading && <><small className="muted">Reading your receipt, please wait… {Math.round(prog * 100)}%</small><div className="progress"><i style={{ width: Math.round(prog * 100) + '%' }} /></div></>}
-        {preview && <img className="pay-preview" src={preview} alt="Receipt" />}
+        {reading && <LoadingModal title="Reading your receipt…" hint="Please wait. The boxes will fill in by themselves." progress={prog} />}
+        {preview ? <>
+          <img className={'pay-preview' + (crop && !whole ? ' crop' : '')} src={crop && !whole ? crop : preview} alt={crop && !whole ? 'Reference number and date' : 'Receipt'} />
+          {crop && <><small className="muted">{whole ? 'Whole receipt' : 'Zoomed to the reference number and date'}</small><Btn tone="ghost" onClick={() => setWhole(w => !w)}>{whole ? 'Zoom to reference & date' : 'Show whole receipt'}</Btn></>}
+        </> : <GrayImage icon={<ImageIcon size={32} />} label="Your receipt will show here" />}
         {msg && <Note>{msg}</Note>}</Card>
       <Card className="form"><b>3. Check the details</b>
         <Field label="Payment for month"><select value={chosen ?? ''} onChange={e => setMonth(e.target.value)}>{months.length ? months.map(m => <option key={m} value={m}>{fmtMonth(m)}</option>) : <option value="">All months paid or waiting</option>}</select></Field>

@@ -7,9 +7,9 @@ export function Header({ title, back = false, right = 'bell' }: { title: string;
   const target: Screen = right === 'home' ? 'home' : right === 'settings' ? 'settings' : 'messages';
   return (
     <div className="header">
-      <span onClick={back ? goBack : () => go('settings', true)} role="button">{back ? <ArrowLeft /> : <Menu />}</span>
+      <span onClick={back ? goBack : () => go('settings')} role="button">{back ? <ArrowLeft /> : <Menu />}</span>
       <b>{title}</b>
-      <span onClick={() => go(target, target !== 'messages')} role="button">{right === 'home' ? <House /> : right === 'settings' ? <Settings /> : <Bell />}</span>
+      <span onClick={() => go(target)} role="button">{right === 'home' ? <House /> : right === 'settings' ? <Settings /> : <Bell />}</span>
     </div>
   );
 }
@@ -19,7 +19,7 @@ export function BottomNav({ active = 0 }: { active?: number }) {
     { I: Home, t: 'Home', to: 'home' }, { I: Repeat2, t: 'Collection', to: user?.role === 'MEMBER' ? 'payments' : 'collection' },
     { I: ChartNoAxesColumn, t: 'Report', to: 'reports' }, { I: Settings, t: 'Settings', to: 'settings' },
   ];
-  return <nav className="bottom">{items.map(({ I, t, to }, i) => <div className={active === i ? 'selected' : ''} key={t} onClick={() => go(to, true)} role="button"><I /><small>{t}</small></div>)}</nav>;
+  return <nav className="bottom">{items.map(({ I, t, to }, i) => <div className={active === i ? 'selected' : ''} key={t} onClick={() => go(to)} role="button"><I /><small>{t}</small></div>)}</nav>;
 }
 export function Phone({ children, title, active = 0, back = false, right }: { children: React.ReactNode; title: string; active?: number; back?: boolean; right?: string }) {
   const { toast, busy, brand } = useApp();

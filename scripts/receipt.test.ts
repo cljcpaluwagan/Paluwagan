@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReceipt, mergeReceipts, receiptComplete } from '../src/lib/receipt.ts';
+import { parseReceipt, mergeReceipts, receiptComplete, findFocusBox } from '../src/lib/receipt.ts';
 
 test('GCash receipt', () => {
   const r = parseReceipt('Express Send\nSent via GCash\nAmount Sent   ₱1,000.00\nTotal Amount Sent   1,000.00\nRef No. 1234 567 890123\nNov 26, 2026 10:15 AM');
@@ -35,4 +35,11 @@ test('other date styles', () => {
 test('merging passes keeps the first value found', () => {
   const m = mergeReceipts({ amount: 100 }, { amount: 200, reference: 'ABCD1234' });
   assert.deepEqual(m, { method: undefined, amount: 100, reference: 'ABCD1234', paidAt: undefined }); assert.equal(receiptComplete(m), false);
+});
+test('focus box wraps the reference and the date lines only', () => {
+  const L = (text: string, y0: number) => ({ text, bbox: { x0: 100, y0, x1: 300, y1: y0 + 20 } });
+  const lines = [L('Total Amount Sent P910.00', 50), L('Ref No. 9047 724 510121', 100), L('Nov 27, 2026 8:29 AM', 125), L('By going digital', 400)];
+  const r = parseReceipt(lines.map(l => l.text).join('\n'));
+  assert.deepEqual(findFocusBox(lines, r), { x0: 100, y0: 100, x1: 300, y1: 145 });
+  assert.equal(findFocusBox([L('hello', 1)], {}), undefined);
 });
