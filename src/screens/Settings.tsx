@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { applyTheme, getTheme, Theme } from '../lib/theme';
-import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, RotateCcw, Archive, ArrowRightLeft, Share2 } from 'lucide-react';
+import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, RotateCcw, Archive, ArrowRightLeft, Share2, KeyRound } from 'lucide-react';
 import { Phone, Card } from '../components/Phone';
 import logo from '../assets/logo.png';
 import { useApp, Screen } from '../state/AppContext';
@@ -27,6 +27,7 @@ export default function Settings() {
   const rows: [typeof Users, string, () => void, boolean][] = [
     [UserRound, 'My Profile', () => go('profile'), true],
     [ShieldCheck, 'Users & Roles', () => go('users'), can(user.role, 'users.manage')],
+    [KeyRound, 'Member logins (username & password)', () => go('logins'), can(user.role, 'users.manage')],
     [ArrowRightLeft, 'Turn over / Appoint Cashier or Admin', () => go('handover'), can(user.role, 'staff.handover')],
     [Share2, 'Send app download link', invite, staff],
     [Building2, 'Group Information', editTitle, can(user.role, 'settings.general')],            // Admin only

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRightLeft, UserPlus, UserMinus } from 'lucide-react';
+import { ArrowRightLeft, KeyRound, UserPlus, UserMinus } from 'lucide-react';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { Btn, Field, Note, Title } from '../components/ui';
@@ -19,7 +19,9 @@ export default function Handover() {
   const isAdmin = user.role === 'ADMIN';
   const dir = snap.directory ?? [], cashiers = dir.filter(d => d.role === 'CASHIER'), admins = dir.filter(d => d.role === 'ADMIN' && d.id !== user.id);
   const name = (id: string) => cands?.find(c => c.id === id)?.name ?? 'this member';
-  const options = <>{(cands ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</>;
+  const noLogin = (cands ?? []).filter(c => !c.hasLogin).length;
+  // every active member is listed; those without a login are greyed out until the Admin creates one
+  const options = <>{(cands ?? []).map(c => c.hasLogin ? <option key={c.memberId} value={c.id}>{c.name}</option> : <option key={c.memberId} value={'x' + c.memberId} disabled>{c.name} (no login yet)</option>)}</>;
 
   const appoint = async (id: string, role: 'CASHIER' | 'ADMIN', stepDown: boolean, ask: string, done: string) => {
     if (!id) return notify('Choose a member first.');
@@ -33,11 +35,12 @@ export default function Handover() {
 
   return (
     <Phone title="Turn over / Appoint" active={3} back>
-      <Note>Choose from the <b>members who have an account</b>. Whoever hands over a position becomes an <b>ordinary member</b> automatically and keeps their payments and payout schedule. Admin and Cashier are told by message.</Note>
+      <Note>Choose from the <b>members</b> (a member needs a login first). Whoever hands over a position becomes an <b>ordinary member</b> automatically and keeps their payments and payout schedule. Admin and Cashier are told by message.</Note>
       <Card className="form"><b>Now</b>
         <small className="muted">Admin: {dir.filter(d => d.role === 'ADMIN').map(d => d.name).join(', ') || '—'}</small>
         <small className="muted">Cashier: {cashiers.map(d => d.name).join(', ') || 'none'}</small></Card>
-      {cands && cands.length === 0 && <Note tone="warn">No member with an account can be chosen yet. A member must register and be approved first.</Note>}
+      {cands && cands.length === 0 && <Note tone="warn">There are no other active members to choose from.</Note>}
+      {noLogin > 0 && <Card className="form"><small className="muted">{noLogin} member(s) cannot be chosen yet because they have no login (username and password).</small>{isAdmin ? <Btn tone="ghost" onClick={() => go('logins')}><KeyRound size={16} /> Create their logins</Btn> : <small className="muted">Ask the Admin to create their login first.</small>}</Card>}
 
       {!isAdmin && <>
         <Title>Hand over the Cashier position</Title>

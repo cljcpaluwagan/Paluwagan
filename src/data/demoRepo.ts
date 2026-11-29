@@ -284,7 +284,7 @@ export function makeDemoRepo(user: User): Repo {
       const A = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', N = '23456789', pick = (s: string) => s[Math.floor(Math.random() * s.length)];
       return Array.from({ length: 6 }, () => pick(A)).join('') + pick(N) + pick(N);
     },
-    listCandidates: async () => { assertCan(user.role, 'staff.handover'); return DEMO_USERS.map(u => getDemoUser(u.id)!).filter(u => u.role === 'MEMBER' && u.memberId && u.id !== user.id).map((u): Profile => ({ id: u.id, name: u.name, role: 'MEMBER', memberId: u.memberId })); },
+    listCandidates: async () => { assertCan(user.role, 'staff.handover'); return DEMO_USERS.map(u => getDemoUser(u.id)!).filter(u => u.role === 'MEMBER' && u.memberId && u.id !== user.id).map((u): Profile => ({ id: u.id, name: u.name, role: 'MEMBER', memberId: u.memberId, hasLogin: true })); },
     appointStaff: (id, role, stepDown) => tx(d => {
       assertCan(user.role, 'staff.handover'); const t = getDemoUser(id);
       if (!t || !t.memberId) throw new Error('Choose a member who has an account'); if (id === user.id) throw new Error('Choose someone else');
@@ -299,6 +299,9 @@ export function makeDemoRepo(user: User): Repo {
       }
       log(d, 'role.appoint', { id, role, by: user.id });
     }),
+    createLogin: async () => { throw new Error('Logins are created in the real app, not in the demo.'); },
+    updateLogin: async () => { throw new Error('Logins are changed in the real app, not in the demo.'); },
+    deleteLogin: async () => { throw new Error('Logins are deleted in the real app, not in the demo.'); },
     setMsgCashier: on => tx(d => { assertCan(user.role, 'settings.general'); d.msgCashier = on; log(d, 'settings.msg_cashier', { on }); }),
     linkMember: (id, memberId) => tx(d => {
       assertCan(user.role, 'users.manage'); if (!DEMO_USERS.some(u => u.id === id)) throw new Error('Unknown user');

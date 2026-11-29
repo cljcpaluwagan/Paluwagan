@@ -10,5 +10,7 @@ export function loginId(input: string): string | null {
   const s = input.trim(); if (s.includes('@')) return /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(s) ? s.toLowerCase() : null;
   const m = normalizeMobile(s); return m ? `${m}@${LOGIN_DOMAIN}` : null;
 }
+/** The username to show for an account: the mobile number (hidden address stripped), else the real email, else the phone. */
+export const usernameOf = (p: { email?: string | null; phone?: string | null }) => (p.email && p.email.toLowerCase().endsWith('@' + LOGIN_DOMAIN) ? p.email.split('@')[0] : p.email || p.phone || '—');
 /** The email to show on screen: the private mobile-number address is hidden. */
 export const shownEmail = (e?: string | null) => (e && !e.toLowerCase().endsWith('@' + LOGIN_DOMAIN) ? e : undefined);

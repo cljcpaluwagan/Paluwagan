@@ -224,3 +224,5 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .update-banner{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
 .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 .btn-row .btn,.fld+.btn{min-height:44px}
+.card.form>small,.card.form>.muted{display:block}
+.card.form>small+small{margin-top:4px}

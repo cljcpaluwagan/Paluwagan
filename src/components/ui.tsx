@@ -4,7 +4,7 @@ export const Btn = ({ children, onClick, tone = 'main', disabled, className = ''
   <button className={('btn ' + tone + ' ' + className).trim()} onClick={onClick} disabled={disabled}>{children}</button>;
 export const Field = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="fld"><small>{label}</small>{children}</label>;
 export const Title = ({ children }: { children: React.ReactNode }) => <div className="section-title">{children}</div>;
-export const Note = ({ children, tone = 'info' }: { children: React.ReactNode; tone?: 'info' | 'warn' | 'bad' }) => <div className={'note ' + tone}>{children}</div>;
+export const Note = ({ children, tone = 'info' }: { children: React.ReactNode; tone?: 'info' | 'warn' | 'bad' }) => <div className={'note' + (tone === 'info' ? '' : ' ' + tone)}>{children}</div>;
 export const Stat = ({ a, b }: { a: string; b: string | number }) => <div className="card stat"><small>{a}</small><b>{b}</b></div>;
 export function monthRange(start: string, end: string): string[] {
   const out: string[] = []; let [y, m] = start.split('-').map(Number); const [ey, em] = end.split('-').map(Number);

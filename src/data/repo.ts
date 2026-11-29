@@ -34,6 +34,9 @@ export interface Repo {
   setTempPassword(userId: string): Promise<string>;   // Admin: returns the temporary password (shown once)
   listCandidates(): Promise<Profile[]>;               // Admin / Cashier: members with an account who can be appointed
   appointStaff(userId: string, role: 'CASHIER' | 'ADMIN', stepDown: boolean): Promise<void>;   // Cashier always steps down; Admin may
+  createLogin(a: { memberId: string; mobile: string }): Promise<string>;   // Admin: username = mobile number, returns the temporary password (shown once)
+  updateLogin(userId: string, mobile: string): Promise<void>;              // Admin: change the username (mobile number)
+  deleteLogin(userId: string): Promise<void>;                              // Admin: remove the login only; the member and their history stay
   setMsgCashier(on: boolean): Promise<void>;          // Admin: let members write to the Cashier too
   approveRegistration(regId: string, memberId?: string): Promise<void>;
   rejectRegistration(regId: string, reason: string): Promise<void>;

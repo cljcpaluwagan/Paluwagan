@@ -12,7 +12,7 @@ export interface Reminder { id: string; memberId: string | null; month: string; 
 export interface Message { id: string; fromId: string; fromName: string; toId: string | null; toName: string; text: string; sentAt: string }   // toId null = the Admin. Members can only write to the Admin.
 export interface ResetRequest { id: string; userId: string; name: string; phone?: string; requestedAt: string }
 export interface DirEntry { id: string; name: string; role: Role }   // who is Admin / Cashier (and, for staff, the members with an account)
-export interface Profile { id: string; name: string; phone?: string; email?: string; role: Role; memberId?: string }
+export interface Profile { id: string; name: string; phone?: string; email?: string; role: Role; memberId?: string; hasLogin?: boolean }
 export interface Member { id: string; name: string; archived: boolean; pendingDecision: boolean; linked?: boolean }
 export interface Cycle {
   id: string; name: string; status: CycleStatus;

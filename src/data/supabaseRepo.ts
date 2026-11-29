@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Contribution, Cycle, DirEntry, FeedItem, Member, Message, PaymentSubmission, Payout, Profile, Registration, Reminder, ResetRequest, Role, Slot, Snapshot, User } from '../types';
 import type { Repo } from './repo';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
+import { loginId, normalizeMobile } from '../lib/login';
 
 export const supabase = createClient(SUPABASE_URL || 'http://localhost', SUPABASE_ANON_KEY || 'anon', { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const ok = <T,>(r: { data: T; error: any }): NonNullable<T> => { if (r.error) throw new Error(r.error.message); return r.data as NonNullable<T>; };
@@ -111,7 +112,16 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
     setPayAccount: a => rpc('set_pay_account', { p_method: a.method, p_name: a.name, p_number: a.number, p_qr: a.qr ?? null }),
     sendMessage: a => rpc('send_message', { p_to: a.toId, p_body: a.text }),   // the database decides who a member may write to
     async setTempPassword(userId) { const r = await supabase.rpc('admin_set_temp_password', { p_user: userId }); if (r.error) throw new Error(r.error.message); return String(r.data); },
-    async listCandidates() { const r = await supabase.rpc('handover_candidates'); if (r.error) throw new Error(r.error.message); return (r.data || []).map((p: any): Profile => ({ id: p.id, name: p.full_name, role: 'MEMBER', memberId: p.member_id })); },
+    async listCandidates() { const r = await supabase.rpc('handover_candidates'); if (r.error) throw new Error(r.error.message); return (r.data || []).map((p: any): Profile => ({ id: p.id ?? '', name: p.full_name, role: 'MEMBER', memberId: p.member_id, hasLogin: !!p.has_login })); },
+    async createLogin(a) {
+      const mobile = normalizeMobile(a.mobile), email = loginId(a.mobile); if (!mobile || !email) throw new Error('Enter the mobile number like 09XX XXX XXXX.');
+      const r = await supabase.rpc('admin_create_login', { p_member: a.memberId, p_email: email, p_phone: mobile }); if (r.error) throw new Error(r.error.message); return String(r.data);
+    },
+    async updateLogin(userId, m) {
+      const mobile = normalizeMobile(m), email = loginId(m); if (!mobile || !email) throw new Error('Enter the mobile number like 09XX XXX XXXX.');
+      await rpc('admin_update_login', { p_user: userId, p_email: email, p_phone: mobile });
+    },
+    deleteLogin: id => rpc('admin_delete_login', { p_user: id }),
     appointStaff: (userId, role, stepDown) => rpc('appoint_staff', { p_user: userId, p_role: role, p_step_down: stepDown }),
     setMsgCashier: on => rpc('set_msg_option', { p_on: on }),
     restoreMember: id => rpc('restore_member', { p_id: id }),
