@@ -5,38 +5,60 @@ import { findFocusBox, mergeReceipts, parseReceipt, receiptComplete, type Box, t
 export interface ScanResult extends ParsedReceipt { focus?: Box }   // focus = where the Reference number and the date are, as fractions of the picture
 
 const BASE = '/ocr';
-// [long side, grey+contrast, tesseract page-segmentation mode]. Phone screenshots have small print, so the picture is ENLARGED first.
-const PASSES: [number, boolean, string][] = [[2400, true, '6'], [2000, false, '11'], [3000, true, '4']];
+// [long side, grey+contrast, tesseract page-segmentation mode]. Phone screenshots have small print, so the picture is ENLARGED first. Two passes only, to keep it quick.
+const PASSES: [number, boolean, string][] = [[1600, true, '6'], [2200, false, '11']];
+const START_MS = 25000, PASS_MS = 35000, TOTAL_MS = 80000;   // give up sooner instead of leaving the person waiting for minutes
+// share of the progress bar: 0-30% = starting the engine, 30-100% = reading
+const START_SHARE = 0.3;
 
-/** Scans a receipt picture and returns the bank, amount, reference and date it found. Tries up to 3 ways and stops as soon as bank, amount and reference are all found. */
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((ok, bad) => { const t = setTimeout(() => bad(new Error(what + ' took too long')), ms); p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); bad(e); }); });
+}
+/** Fails fast (and says why) when the reading engine files are not inside this build of the app. */
+async function checkFiles() {
+  for (const f of ['worker.min.js', 'eng.traineddata.gz']) {
+    let missing = false; try { missing = (await fetch(`${BASE}/${f}`, { method: 'HEAD' })).status === 404; } catch { /* cannot check: let the engine try */ }
+    if (missing) throw new Error(`The reading engine is not in this version of the app (${f} is missing)`);
+  }
+}
+
+/** Scans a receipt picture and returns the bank, amount, reference and date it found. Stops as soon as bank, amount and reference are all found.
+ *  Throws an Error with a plain reason if the engine cannot start or takes too long. */
 export async function scanReceipt(picked: Blob, onProgress?: (p: number) => void): Promise<ScanResult> {
+  const report = (p: number) => onProgress?.(Math.max(0, Math.min(1, p)));
   const run = async () => {
+    report(0.02); await checkFiles(); report(0.05);
     const { createWorker } = await import('tesseract.js');
-    let pass = 0;
-    const worker = await createWorker('eng', 1, {
+    let pass = -1;
+    const worker = await withTimeout(createWorker('eng', 1, {
       workerPath: `${BASE}/worker.min.js`, corePath: BASE, langPath: BASE, gzip: true, workerBlobURL: false, cacheMethod: 'none',
-      logger: (m: any) => { if (m.status === 'recognizing text' && onProgress) onProgress((pass + m.progress) / PASSES.length); },
-    } as any);
+      logger: (m: any) => {
+        if (pass < 0) {   // starting up: core -> language data -> ready
+          const s = String(m.status || ''), q = typeof m.progress === 'number' ? m.progress : 0;
+          if (/core/.test(s)) report(0.05 + 0.07 * q); else if (/language|traineddata/.test(s)) report(0.12 + 0.13 * q); else if (/initializ/.test(s)) report(0.25 + 0.05 * q);
+        } else if (m.status === 'recognizing text') report(START_SHARE + (1 - START_SHARE) * (pass + m.progress) / PASSES.length);
+      },
+    } as any), START_MS, 'Starting the reading engine');
+    report(START_SHARE);
     let found: ParsedReceipt = {}; let focus: Box | undefined;
     try {
-      for (; pass < PASSES.length; pass++) {
+      for (pass = 0; pass < PASSES.length; pass++) {
         const [side, boost, psm] = PASSES[pass];
-        try {
-          await worker.setParameters({ tessedit_pageseg_mode: psm } as any);
-          const shrunk = await shrinkImage(picked, side, 0.92, boost, true);
-          const { data } = await worker.recognize(shrunk);
-          const got = parseReceipt(data.text || '');
-          found = mergeReceipts(found, got);
-          if (!focus) {   // remember where the reference and date sit, so the preview can zoom there
-            const b = findFocusBox(((data as any).lines ?? []) as any, got);
-            if (b) { const { w, h } = await imageSize(shrunk); focus = { x: b.x0 / w, y: b.y0 / h, w: (b.x1 - b.x0) / w, h: (b.y1 - b.y0) / h }; }
-          }
-        } catch { /* try the next way */ }
+        report(START_SHARE + (1 - START_SHARE) * pass / PASSES.length);
+        await worker.setParameters({ tessedit_pageseg_mode: psm } as any);
+        const shrunk = await shrinkImage(picked, side, 0.92, boost, true);
+        const { data } = await withTimeout(worker.recognize(shrunk), PASS_MS, 'Reading the picture');
+        const got = parseReceipt(data.text || '');
+        found = mergeReceipts(found, got);
+        if (!focus) {   // remember where the reference and date sit, so the preview can zoom there
+          const b = findFocusBox(((data as any).lines ?? []) as any, got);
+          if (b) { const { w, h } = await imageSize(shrunk); focus = { x: b.x0 / w, y: b.y0 / h, w: (b.x1 - b.x0) / w, h: (b.y1 - b.y0) / h }; }
+        }
         if (receiptComplete(found)) break;
       }
-      onProgress?.(1);
-    } finally { await worker.terminate(); }
+      report(1);
+    } finally { try { await worker.terminate(); } catch { /* ignore */ } }
     return { ...found, focus };
   };
-  return Promise.race([run(), new Promise<ScanResult>((_, rej) => setTimeout(() => rej(new Error('Reading the picture took too long')), 120000))]);
+  return withTimeout(run(), TOTAL_MS, 'Reading the receipt');
 }

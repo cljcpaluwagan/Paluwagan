@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon } from 'lucide-react';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
-import { Btn, Field, GrayImage, LoadingModal, Note, Title, monthRange } from '../components/ui';
+import { Btn, Field, GrayImage, LoadingModal, Note, ResultModal, Title, monthRange } from '../components/ui';
 import { cropImage } from '../lib/image';
 import { scanReceipt } from '../lib/ocr';
 import { METHODS } from '../lib/receipt';
@@ -15,9 +15,13 @@ export default function PayProof() {
   const { user, snap, today, run, notify } = useApp();
   const [month, setMonth] = useState(monthOf(today));
   const [preview, setPreview] = useState(''); const [crop, setCrop] = useState(''); const [whole, setWhole] = useState(false);   // crop = zoomed to the reference + date
-  const [reading, setReading] = useState(false); const [prog, setProg] = useState(0); const [msg, setMsg] = useState('');
+  const [reading, setReading] = useState(false); const [prog, setProg] = useState(0); const [shown, setShown] = useState(0);
+  const [result, setResult] = useState<{ kind: 'ok' | 'warn' | 'fail'; title: string; text: string; detail?: string } | null>(null); const [msg, setMsg] = useState('');
   const [f, setF] = useState({ method: '', amount: '', reference: '', paidAt: '' });   // paidAt is read from the receipt, there is no box for it
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null), url = useRef(''), cropUrl = useRef('');
+  useEffect(() => {   // the bar always keeps moving a little, so it never looks frozen while the engine starts; the real progress takes over when it is ahead
+    if (!reading) return; setShown(0); const t = window.setInterval(() => setShown(s => Math.min(0.92, s + 0.008)), 250); return () => window.clearInterval(t);
+  }, [reading]);
   useEffect(() => () => { if (url.current) URL.revokeObjectURL(url.current); if (cropUrl.current) URL.revokeObjectURL(cropUrl.current); }, []);   // the picture only lives while this screen is open
   if (!user || !snap) return null;
   const c = snap.cycle;
@@ -44,8 +48,11 @@ export default function PayProof() {
       if (r.focus) { try { cropUrl.current = URL.createObjectURL(await cropImage(picked, r.focus)); setCrop(cropUrl.current); } catch { /* keep the whole picture */ } }   // auto zoom to the reference number and date
       setF({ method: r.method ?? '', amount: r.amount !== undefined ? String(r.amount) : '', reference: r.reference ?? '', paidAt: r.paidAt ?? '' });   // fills the boxes (a new picture replaces the old details)
       const found = [r.method, r.amount, r.reference].filter(x => x !== undefined).length;
-      setMsg((found === 3 ? 'Filled in from your receipt. Please check every box before sending.' : 'We could only read part of it. Please fill in the empty boxes.') + (r.paidAt ? ` Receipt date: ${fmtDate(r.paidAt)}.` : ' No date found, so today is used.'));
-    } catch { setMsg('The picture could not be read automatically. Please type the details from your receipt.'); }
+      const dateTxt = r.paidAt ? ` Receipt date: ${fmtDate(r.paidAt)}.` : ' No date found, so today is used.';
+      if (found === 3) { setMsg('Filled in from your receipt. Please check every box before sending.' + dateTxt); setResult({ kind: 'ok', title: 'Receipt read successfully', text: 'The boxes are filled in. Please check the details before you send.' }); }
+      else if (found > 0) { setMsg('We could only read part of it. Please fill in the empty boxes.' + dateTxt); setResult({ kind: 'warn', title: 'Only part of it was read', text: 'Please fill in the empty boxes yourself.' }); }
+      else { setMsg('Nothing could be read from this picture. Please type the details from your receipt.'); setResult({ kind: 'fail', title: 'Could not read the receipt', text: 'No details were found. Try a clearer, full screenshot, or type the details yourself.' }); }
+    } catch (e: any) { setMsg('The picture could not be read automatically. Please type the details from your receipt.'); setResult({ kind: 'fail', title: 'Could not read the receipt', text: 'Please type the details from your receipt.', detail: String(e?.message || '').slice(0, 140) }); }
     finally { setReading(false); }
   };
   const send = async () => {
@@ -71,7 +78,8 @@ export default function PayProof() {
         <div className="btn-row"><Btn onClick={() => cam.current?.click()} disabled={reading}><Camera size={16} /> Take photo</Btn><Btn tone="ghost" onClick={() => gal.current?.click()} disabled={reading}><ImageIcon size={16} /> Choose</Btn></div>
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
         <input ref={gal} type="file" accept="image/*" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-        {reading && <LoadingModal title="Reading your receipt…" hint="Please wait. The boxes will fill in by themselves." progress={prog} />}
+        {reading && <LoadingModal title="Reading your receipt…" hint="Please wait. The boxes will fill in by themselves." progress={Math.max(prog, shown)} moving />}
+        {result && <ResultModal {...result} onClose={() => setResult(null)} />}
         {preview ? <>
           <img className={'pay-preview' + (crop && !whole ? ' crop' : '')} src={crop && !whole ? crop : preview} alt={crop && !whole ? 'Reference number and date' : 'Receipt'} />
           {crop && <><small className="muted">{whole ? 'Whole receipt' : 'Zoomed to the reference number and date'}</small><Btn tone="ghost" onClick={() => setWhole(w => !w)}>{whole ? 'Zoom to reference & date' : 'Show whole receipt'}</Btn></>}
