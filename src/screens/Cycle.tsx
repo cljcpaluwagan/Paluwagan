@@ -4,7 +4,7 @@ import { useApp } from '../state/AppContext';
 import { addMonths, fmtDate, monthOf, peso } from '../lib/dates';
 import { canSubmitForReview, progress, reconciliation } from '../lib/engine';
 import { can } from '../lib/permissions';
-import { Btn, Field, Note, Stat, Title } from '../components/ui';
+import { Btn, Field, NumInput, Note, Stat, Title } from '../components/ui';
 import type { CycleStatus } from '../types';
 
 const LABEL: Record<CycleStatus, string> = { DRAFT: 'Draft', ACTIVE: 'Active', AWAITING_COMPLETION: 'Awaiting completion', FOR_ADMIN_REVIEW: 'For Admin review', CLOSED: 'Closed' };
@@ -61,8 +61,8 @@ export default function CycleScreen() {
       {canStart && <><Title>Start next cycle</Title><Card className="form">
         <Field label="Cycle name"><input value={f.name} placeholder={`Cycle ${num}`} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Starting month"><input type="month" value={f.start} onChange={e => setF({ ...f, start: e.target.value })} /></Field>
-        <Field label="Contribution per member"><input type="number" value={f.amount} onChange={e => setF({ ...f, amount: Number(e.target.value) })} /></Field>
-        <Field label="Recipients per month"><input type="number" min={1} value={f.per} onChange={e => setF({ ...f, per: Number(e.target.value) })} /></Field>
+        <Field label="Contribution per member"><NumInput value={f.amount} min={1} max={9999999} onChange={n => setF(x => ({ ...x, amount: n }))} /></Field>
+        <Field label="Recipients per month"><NumInput value={f.per} min={1} max={50} onChange={n => setF(x => ({ ...x, per: n }))} /></Field>
         <b>Members joining this cycle ({chosen.length})</b>
         {pool.map(m => <label className="chk" key={m.id}><input type="checkbox" checked={out[m.id] !== false} onChange={e => setOut({ ...out, [m.id]: e.target.checked })} />{m.name}</label>)}
         <Btn disabled={chosen.length === 0 || f.amount <= 0} onClick={() => run(r => r.createCycle({ name: f.name || `Cycle ${num}`, startMonth: f.start, payoutDay: f.day, dueDay: f.due, reminderDays: f.remind, perMonth: f.per, contribution: f.amount, memberIds: chosen }), 'New cycle created. Cashier can now build the schedule.')}>Create cycle</Btn></Card></>}

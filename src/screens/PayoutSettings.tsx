@@ -4,7 +4,7 @@ import { useApp } from '../state/AppContext';
 import { addMonths, fmtMonth, payoutDate, fmtDate } from '../lib/dates';
 import { diffSchedule, lastMonth, recalculate, sortSlots, validateSchedule, TARGET_MONTHS } from '../lib/engine';
 import { can } from '../lib/permissions';
-import { Btn, Field, Note, Title, monthRange } from '../components/ui';
+import { Btn, Field, NumInput, Note, Title, monthRange } from '../components/ui';
 import type { Slot } from '../types';
 
 export default function PayoutSettings() {
@@ -35,11 +35,11 @@ export default function PayoutSettings() {
       {ro && <Note>{user.role === 'CASHIER' ? 'This cycle is locked for editing.' : 'View only. The Cashier configures the payout schedule.'}</Note>}
       <Card className="form">
         <Field label="Starting payout month"><input type="month" value={start} disabled={ro} onChange={e => setStart(e.target.value)} /></Field>
-        <Field label="Preferred payout date (1–31)"><input type="number" min={1} max={31} value={day} disabled={ro} onChange={e => setDay(Number(e.target.value))} /></Field>
+        <Field label="Preferred payout date (1–31)"><NumInput value={day} min={1} max={31} disabled={ro} onChange={setDay} /></Field>
         <small className="muted">Days that don't exist use the month's last day: {fmtDate(payoutDate('2027-02', cfg.payoutDay))} in Feb 2027, {fmtDate(payoutDate('2028-02', cfg.payoutDay))} in Feb 2028.</small>
-        <Field label="Recipients per month"><input type="number" min={1} value={per} disabled={ro} onChange={e => setPer(Number(e.target.value))} /></Field>
-        <Field label="Contribution due date (1–31)"><input type="number" min={1} max={31} value={due} disabled={ro} onChange={e => setDue(Number(e.target.value))} /></Field>
-        <Field label="Send reminder (days before due)"><input type="number" min={0} max={28} value={remind} disabled={ro} onChange={e => setRemind(Number(e.target.value))} /></Field>
+        <Field label="Recipients per month"><NumInput value={per} min={1} max={50} disabled={ro} onChange={setPer} /></Field>
+        <Field label="Contribution due date (1–31)"><NumInput value={due} min={1} max={31} disabled={ro} onChange={setDue} /></Field>
+        <Field label="Send reminder (days before due)"><NumInput value={remind} min={0} max={28} disabled={ro} onChange={setRemind} /></Field>
         {editable && <div className="btn-row"><Btn onClick={preview}>Generate / recalculate</Btn><Btn tone="ghost" onClick={() => save(c.scheduleFinal)}>Save dates only</Btn></div>}
       </Card>
       {draft && val && diff && <>

@@ -8,20 +8,26 @@ import { addMonths, monthOf, payoutDate, todayISO } from '../lib/dates';
 import { deriveStatus, generateSchedule, progress, uid, validateSchedule } from '../lib/engine';
 
 interface DB { payAccount?: PayAccount | null; pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; links?: Record<string, string | null>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
-const KEY = 'paluwagan-demo-v1';
+const KEY = 'paluwagan-demo-v2';   // v2 = real group data (testing); the old sample data is left alone
 export const DEMO_USERS: User[] = [
-  { id: 'u-admin', name: 'Admin', role: 'ADMIN', memberId: 'm14', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', memberId: 'm15', approved: true, email: 'cashier@demo' },
-  { id: 'u-maria', name: 'Maria Santos', role: 'MEMBER', memberId: 'm1', approved: true, email: 'maria@demo' },
+  { id: 'u-admin', name: 'Admin', role: 'ADMIN', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', approved: true, email: 'cashier@demo' },   // staff are not linked to a member yet: link them in Users & Roles
+  { id: 'u-maria', name: 'Salyn', role: 'MEMBER', memberId: 'm1', approved: true, email: 'member@demo' },
 ];
-const NAMES = ['Maria Santos','Juan Dela Cruz','Ana Reyes','Pedro Garcia','Liza Torres','Carlo Navarro','Rosa Mendoza','Mark Santos','Grace Cruz','Diana Garcia','Eric Navarro','Benita Cruz','Jose Ramos','Nena Bautista','Tomas Lim'];
+// REAL GROUP (testing). Two recipients per month, in this order, one pair per month: Apr 2026 = Salyn + Lot ... Mar 2027 = Mat Mat / Shai + Flyn Flyn / Faith.
+const LEFT = ['Salyn', 'Elmer', 'Lyn', 'Eleah', 'Gina', 'Jeny Liza', 'Gemma V.', 'Grace Luz', 'Carl', 'Beth M.', 'Carl (2)', 'Mat Mat / Shai'];
+const RIGHT = ['Lot', 'Sucmay', 'Dexter', 'Gilbert', 'Junalyn', 'Jane', 'Mary Grace', 'Desiree', 'Zy R.', 'Zyra M.', 'Edgar', 'Flyn Flyn / Faith'];
+const NAMES = LEFT.flatMap((n, i) => [n, RIGHT[i]]);
+const START = '2026-04', LAST_PAID = '2026-10', CONTRIBUTION = 1000;   // payout every LAST day of the month; Apr to Oct fully paid and released, Nov is ongoing
 
 function seed(): DB {
   const members: Member[] = NAMES.map((n, i) => ({ id: 'm' + (i + 1), name: n, archived: false, pendingDecision: false }));
-  const month = monthOf(todayISO());
-  const cycle: Cycle = { id: 'c1', name: 'Cycle 1', status: 'ACTIVE', startMonth: month, payoutDay: 15, dueDay: 5, reminderDays: 3, perMonth: 2, contribution: 1000, scheduleFinal: true, reconciled: false, createdAt: new Date().toISOString() };
-  const slots = generateSchedule({ cycleId: 'c1', startMonth: month, payoutDay: 15, perMonth: 2 }, members.map(m => m.id));
-  const contributions: Contribution[] = members.slice(1, 13).map(m => ({ id: uid(), cycleId: 'c1', memberId: m.id, month, amount: 1000, status: 'PAID', method: 'GCash', paidOn: todayISO(), confirmedBy: 'u-cashier' }));
-  return { title: 'Paluwagan', members, cycles: [cycle], cm: { c1: members.map(m => m.id) }, slots, payouts: [], contributions, audit: [] };
+  const ids = members.map(m => m.id);
+  const cycle: Cycle = { id: 'c1', name: 'Cycle 1', status: 'ACTIVE', startMonth: START, payoutDay: 31, dueDay: 5, reminderDays: 3, perMonth: 2, contribution: CONTRIBUTION, scheduleFinal: true, reconciled: false, createdAt: '2026-04-01T00:00:00.000Z' };
+  const slots = generateSchedule({ cycleId: 'c1', startMonth: START, payoutDay: 31, perMonth: 2 }, ids);
+  const contributions: Contribution[] = []; const payouts: Payout[] = [];
+  for (let m = START; m <= LAST_PAID; m = addMonths(m, 1)) ids.forEach(id => contributions.push({ id: uid(), cycleId: 'c1', memberId: id, month: m, amount: CONTRIBUTION, status: 'PAID', method: 'GCash', paidOn: m + '-05', confirmedBy: 'u-cashier' }));
+  slots.filter(s => s.month <= LAST_PAID).forEach(s => { s.status = 'RELEASED'; payouts.push({ id: uid(), cycleId: 'c1', slotId: s.id, memberId: s.memberId, scheduledMonth: s.month, scheduledDate: s.date, releasedOn: s.date, amount: CONTRIBUTION * ids.length, cashierId: 'u-cashier' }); });
+  return { title: 'Paluwagan', members, cycles: [cycle], cm: { c1: ids }, slots, payouts, contributions, audit: [] };
 }
 const read = (): DB => { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch { /* ignore */ } const d = seed(); write(d); return d; };
 const write = (d: DB) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* ignore */ } };
@@ -112,7 +118,7 @@ export function makeDemoRepo(user: User): Repo {
     }),
     setContribution: a => tx(d => {
       assertCan(user.role, 'contribution.confirm');
-      if (a.memberId === user.memberId) throw new Error('You cannot confirm your own contribution. Send it with Pay my contribution; the other staff member approves it.');
+      if (a.memberId === user.memberId) throw new Error('You cannot confirm your own contribution. Send it with Pay my contribution, then approve it in Payment approvals.');
       const c = cyc(d, a.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('Cycle is not collecting');
       const i = d.contributions.findIndex(x => x.cycleId === c.id && x.memberId === a.memberId && x.month === a.month);
       const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: a.memberId, month: a.month, amount: c.contribution, status: a.status, method: a.method, paidOn: a.paidOn, confirmedBy: user.id };

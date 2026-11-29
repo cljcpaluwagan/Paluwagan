@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CheckCircle, Gift } from 'lucide-react';
-import { Phone, Card } from '../components/Phone';
+import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { fmtDate, fmtMonth, peso } from '../lib/dates';
 import { progress, sortSlots } from '../lib/engine';
@@ -8,7 +8,7 @@ import { can } from '../lib/permissions';
 import { Stat, Title } from '../components/ui';
 
 export default function Reports() {
-  const { user, snap, nameOf } = useApp();
+  const { user, snap, nameOf, go } = useApp();
   const [tab, setTab] = useState<'sum' | 'sched' | 'tx'>('sum');
   if (!snap || !user) return null;
   const c = snap.cycle, staff = can(user.role, 'finance.view');
@@ -17,6 +17,8 @@ export default function Reports() {
   const T = (k: typeof tab, t: string) => <span onClick={() => setTab(k)}>{tab === k ? <b>{t}</b> : t}</span>;
   const collected = snap.contributions.filter(x => x.status === 'PAID').reduce((a, x) => a + x.amount, 0);
   const mine = snap.payouts.filter(x => staff || x.memberId === user.memberId);
+  const waiting = snap.payments.filter(x => x.status === 'PENDING');   // staff: everyone's, member: only their own
+  const groups = sortSlots(snap.slots).reduce<{ date: string; month: string; slots: typeof snap.slots }[]>((g, s) => { const last = g[g.length - 1]; if (last && last.date === s.date) last.slots.push(s); else g.push({ date: s.date, month: s.month, slots: [s] }); return g; }, []);   // same payout date = one card
   return (
     <Phone title="Reports" active={2} back>
       <div className="tabs report-tabs">{T('sum', 'Summary')}{T('sched', 'Payout Schedule')}{T('tx', 'Transactions')}</div>
@@ -30,8 +32,15 @@ export default function Reports() {
           <div className="activity" key={a.id}><span>{a.action.startsWith('payout') ? <Gift /> : <CheckCircle />}</span><div><b>{a.action.replace(/[._]/g, ' ')}</b><small>{a.userName ?? 'User'} • {fmtDate(a.at.slice(0, 10))}</small></div></div>))}
           {snap.audit.length === 0 && <p className="muted">No activity yet.</p>}</Card></>}
       </>}
-      {tab === 'sched' && sortSlots(snap.slots).map(s => <Card key={s.id}><div className="between"><b>{nameOf(s.memberId)}</b><span>{fmtMonth(s.month)} · {fmtDate(s.date)}</span></div><small className="muted">{s.status === 'RELEASED' ? 'Released' : 'Not yet released'}</small></Card>)}
-      {tab === 'tx' && (mine.length ? mine.map(x => <Card key={x.id}><div className="between"><b>{nameOf(x.memberId)}</b><strong>{peso(x.amount)}</strong></div><small className="muted">Scheduled {fmtDate(x.scheduledDate)} • Released {fmtDate(x.releasedOn)}{x.ref ? ' • Ref ' + x.ref : ''}</small></Card>) : <Card><p className="muted">No confirmed payouts yet.</p></Card>)}
+      {tab === 'sched' && groups.map(g => <Card key={g.date}><div className="between"><b>{fmtMonth(g.month)}</b><span>{fmtDate(g.date)}</span></div>
+        {g.slots.map(s => <div className="between" key={s.id} style={{ marginTop: 8 }}><span>{nameOf(s.memberId)}</span><small className="muted">{s.status === 'RELEASED' ? '✓ Released' : 'Not yet released'}</small></div>)}</Card>)}
+      {tab === 'tx' && <>
+        <Title>For approval ({waiting.length})</Title>
+        {waiting.length ? waiting.map(x => <Card key={x.id} className="mrow" onClick={user.role === 'CASHIER' ? () => go('approvals') : undefined}><div className="mrow-in"><div className="mrow-info"><b>{nameOf(x.memberId)}</b><small className="muted">{fmtMonth(x.month)} · {x.method} · sent {fmtDate(x.submittedAt.slice(0, 10))}</small></div>
+          <div className="mrow-act"><strong>{peso(x.amount)}</strong><Pill tone="blue">For approval</Pill></div></div></Card>) : <Card><p className="muted">Nothing is waiting for approval.</p></Card>}
+        <Title>Payouts released ({mine.length})</Title>
+        {mine.length ? mine.map(x => <Card key={x.id}><div className="between"><b>{nameOf(x.memberId)}</b><strong>{peso(x.amount)}</strong></div><small className="muted">Scheduled {fmtDate(x.scheduledDate)} • Released {fmtDate(x.releasedOn)}{x.ref ? ' • Ref ' + x.ref : ''}</small></Card>) : <Card><p className="muted">No confirmed payouts yet.</p></Card>}
+      </>}
     </Phone>
   );
 }

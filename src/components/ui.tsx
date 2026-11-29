@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 export const Btn = ({ children, onClick, tone = 'main', disabled, className = '' }: { children: React.ReactNode; onClick?: () => void; tone?: 'main' | 'ghost' | 'danger'; disabled?: boolean; className?: string }) =>
   <button className={('btn ' + tone + ' ' + className).trim()} onClick={onClick} disabled={disabled}>{children}</button>;
@@ -35,3 +35,14 @@ export const ResultModal = ({ kind, title, text, detail, onClose }: { kind: 'ok'
       <button className="btn" onClick={onClose}>OK</button>
     </div>
   </div>, document.body);
+
+/** Whole-number box that can be cleared and retyped (a plain number input kept a stuck "0"). Keeps the value inside min..max. */
+export function NumInput({ value, onChange, min = 0, max = 999, disabled }: { value: number; onChange: (n: number) => void; min?: number; max?: number; disabled?: boolean }) {
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  const [txt, setTxt] = useState(String(value));
+  useEffect(() => { setTxt(t => (t !== '' && clamp(Number(t)) === value ? t : String(value))); }, [value]);   // follow outside changes, but never fight the typing
+  return <input inputMode="numeric" pattern="[0-9]*" value={txt} disabled={disabled}
+    onFocus={e => e.target.select()}
+    onChange={e => { const t = e.target.value.replace(/\D/g, '').slice(0, String(max).length); setTxt(t); if (t !== '') onChange(clamp(Number(t))); }}
+    onBlur={() => { const n = txt === '' ? clamp(min) : clamp(Number(txt)); setTxt(String(n)); onChange(n); }} />;
+}
