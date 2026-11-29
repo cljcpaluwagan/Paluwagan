@@ -9,12 +9,14 @@ import type { PaymentSubmission } from '../types';
 import { monthBalance } from '../lib/balance';
 
 function ApprovalCard({ p, contribution }: { p: PaymentSubmission; contribution: number }) {
-  const { run, repo, notify, nameOf, user, snap } = useApp(); const [img, setImg] = useState('');
+  const { run, repo, notify, nameOf, user, snap, today } = useApp(); const [img, setImg] = useState('');
   const before = monthBalance(snap?.payments ?? [], snap?.contributions ?? [], p.cycleId, p.memberId, p.month, contribution);   // what was already approved for this month
   const left = Math.round((before.balance - p.amount) * 100) / 100;
   const name = nameOf(p.memberId), short = left > 0, own = !!user?.memberId && p.memberId === user.memberId;
   const view = async () => { if (!p.proofPath) return; try { setImg(await repo!.proofUrl(p.proofPath)); } catch (e: any) { notify(e.message || 'Could not open the picture'); } };
+  const isCash = p.method === 'Cash';
   const approve = () => {
+    if (isCash && !window.confirm(`Did you receive ${peso(p.amount)} in cash from ${name}?`)) return;
     if (short && !window.confirm(`Partial payment: ${peso(p.amount)} of ${peso(before.balance)}. Balance left after this: ${peso(left)}. Approve?`)) return;
     run(r => r.approvePayment(p.id, short), `${name}'s payment approved. It now shows as paid for everyone.`);
   };
@@ -22,9 +24,9 @@ function ApprovalCard({ p, contribution }: { p: PaymentSubmission; contribution:
   return (
     <Card className="mrow">
       <div className="mrow-in"><div className="mrow-info"><b>{name}</b><small className="muted">{fmtMonth(p.month)} · {p.method} · sent {fmtDate(p.submittedAt.slice(0, 10))}</small></div>
-        <div className="mrow-act"><strong>{peso(p.amount)}</strong>{short && <Pill tone="orange">Partial · balance {peso(left)}</Pill>}</div></div>
+        <div className="mrow-act"><strong>{peso(p.amount)}</strong>{isCash && <Pill tone="blue">Cash</Pill>}{p.month > today.slice(0, 7) && <Pill tone="blue">Advance</Pill>}{short && <Pill tone="orange">Partial · balance {peso(left)}</Pill>}</div></div>
       {before.paid > 0 && <small className="muted">Already paid this month: {peso(before.paid)}</small>}
-      <small className="muted">Reference: <b>{p.reference}</b>{p.paidAt ? ` · receipt date ${fmtDate(p.paidAt)}` : ''}</small>
+      {isCash ? <small className="muted">Cash payment: approve only after you have received the cash.</small> : <small className="muted">Reference: <b>{p.reference}</b>{p.paidAt ? ` · receipt date ${fmtDate(p.paidAt)}` : ''}</small>}
       {p.proofPath && (img ? <img className="pay-preview" src={img} alt="Receipt" /> : <Btn tone="ghost" onClick={view}>View receipt picture</Btn>)}
       {own ? <Note>This is your own payment. The other staff member (Cashier or Admin) must approve it.</Note>
         : <div className="btn-row"><Btn onClick={approve}>Approve</Btn><Btn tone="ghost" onClick={reject}>Reject</Btn></div>}
