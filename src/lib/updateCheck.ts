@@ -13,6 +13,8 @@ export async function latestRelease(): Promise<Release | null> {
     const apk = (j.assets || []).find((a: any) => String(a.name).endsWith('.apk'));
     const zip = (j.assets || []).find((a: any) => a.name === 'dist.zip');
     if (!build || !apk) return null;
+    const trusted = (u: unknown) => typeof u === 'string' && u.startsWith(`https://github.com/${GITHUB_REPO}/releases/download/`);   // never download from anywhere else
+    if (!trusted(apk.browser_download_url) || (zip && !trusted(zip.browser_download_url))) return null;
     const body = String(j.body || '');
     return { build, version: `1.0.${build}`, apkUrl: apk.browser_download_url, zipUrl: zip?.browser_download_url, nativeHash: /native:([0-9a-f]{8,})/.exec(body)?.[1], notes: body.slice(0, 300) };
   } catch { return null; }

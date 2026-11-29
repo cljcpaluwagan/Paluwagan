@@ -8,7 +8,7 @@ import { monthRange } from '../components/ui';
 import { can } from '../lib/permissions';
 
 export default function Collection() {
-  const { user, snap, today, run, nameOf, go } = useApp();
+  const { user, snap, today, run, nameOf, go, notify } = useApp();
   const [period, setPeriod] = useState(monthOf(today)); const [method, setMethod] = useState('Cash');
   if (!snap || !user) return null;
   const c = snap.cycle; const staff = can(user.role, 'contribution.confirm');
@@ -21,6 +21,7 @@ export default function Collection() {
   const sentWaiting = (id: string) => snap.feed.some(x => x.memberId === id && x.month === period && x.status === 'PENDING');
   const toggle = (id: string) => {
     if (!staff || !open) return;
+    if (id === user.memberId) return notify('This is your own contribution. Use Pay my contribution; the other staff member approves it.');
     const isPaid = !!paidOf(id);
     if (isPaid && !window.confirm(`Mark ${nameOf(id)} as NOT paid for ${fmtMonth(period)}?`)) return;
     run(r => r.setContribution({ cycleId: c.id, memberId: id, month: period, status: isPaid ? 'PENDING' : 'PAID', method: isPaid ? undefined : method, paidOn: isPaid ? undefined : todayISO() }), isPaid ? 'Marked pending' : `${nameOf(id)} confirmed paid`);
@@ -37,6 +38,7 @@ export default function Collection() {
           <Pill tone={p ? 'green' : sentWaiting(id) ? 'blue' : 'orange'}>{p ? '✓ Paid' : sentWaiting(id) ? 'Sent · waiting' : 'Pending'}</Pill></div>); })}</div>
       <Card className="totals"><div><small>Total Collected</small><b>{peso(paid * c.contribution)}</b></div><div><small>Expected Amount</small><b>{peso(total * c.contribution)}</b></div></Card>
       {staff && open && <p className="muted center">Tap a member to confirm or undo their payment.</p>}
+      {staff && open && user.memberId && <button className="wide" onClick={() => go('payproof')}>Pay my contribution</button>}
       <button className="wide" onClick={() => go('reports')}>▥　View Details</button>
     </Phone>
   );

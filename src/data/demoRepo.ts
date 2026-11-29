@@ -1,15 +1,16 @@
 // Offline demo: same rules as the SQL functions, stored in localStorage. Used when no Supabase keys are set.
-import type { Contribution, Cycle, Member, Payout, Slot, Snapshot, User, AuditEntry, Registration, Profile, Role, PaymentSubmission, FeedItem } from '../types';
+import type { Contribution, Cycle, Member, Payout, Slot, Snapshot, User, AuditEntry, Registration, Profile, Role, PaymentSubmission, FeedItem, PayAccount } from '../types';
 import { blobToDataUrl } from '../lib/image';
 import type { Repo } from './repo';
 import { assertCan } from '../lib/permissions';
+import { checkAccount, checkQrPayload, normalizeNumber } from '../lib/qrph';
 import { addMonths, monthOf, payoutDate, todayISO } from '../lib/dates';
 import { deriveStatus, generateSchedule, progress, uid, validateSchedule } from '../lib/engine';
 
-interface DB { pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
+interface DB { payAccount?: PayAccount | null; pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; links?: Record<string, string | null>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
 const KEY = 'paluwagan-demo-v1';
 export const DEMO_USERS: User[] = [
-  { id: 'u-admin', name: 'Admin', role: 'ADMIN', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', approved: true, email: 'cashier@demo' },
+  { id: 'u-admin', name: 'Admin', role: 'ADMIN', memberId: 'm14', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', memberId: 'm15', approved: true, email: 'cashier@demo' },
   { id: 'u-maria', name: 'Maria Santos', role: 'MEMBER', memberId: 'm1', approved: true, email: 'maria@demo' },
 ];
 const NAMES = ['Maria Santos','Juan Dela Cruz','Ana Reyes','Pedro Garcia','Liza Torres','Carlo Navarro','Rosa Mendoza','Mark Santos','Grace Cruz','Diana Garcia','Eric Navarro','Benita Cruz','Jose Ramos','Nena Bautista','Tomas Lim'];
@@ -31,7 +32,8 @@ export function demoRegister(a: { name: string; phone?: string; email: string })
 /** Demo user with any edits (name, phone, role) applied. */
 export function getDemoUser(id: string): User | null {
   const base = DEMO_USERS.find(u => u.id === id); if (!base) return null; const d = read();
-  return { ...base, ...(d.prof?.[id] ?? {}), role: d.roles?.[id] ?? base.role };
+  const link = d.links && id in d.links ? d.links[id] : base.memberId;
+  return { ...base, ...(d.prof?.[id] ?? {}), role: d.roles?.[id] ?? base.role, memberId: link ?? undefined };
 }
 export const resetDemo = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
 
@@ -53,14 +55,14 @@ export function makeDemoRepo(user: User): Repo {
       if (cur) { refresh(d, cur); write(d); }
       const id = cur?.id;
       return {
-        title: d.title, logo: d.logo ?? null, background: d.bg ?? null, members: d.members.map(m => ({ ...m, linked: (d.linked ?? []).includes(m.id) || DEMO_USERS.some(u => u.memberId === m.id) })), cycle: cur, eligible: id ? d.cm[id] || [] : [],
+        title: d.title, logo: d.logo ?? null, background: d.bg ?? null, members: d.members.map(m => ({ ...m, linked: (d.linked ?? []).includes(m.id) || Object.values(d.links ?? {}).includes(m.id) || DEMO_USERS.some(u => !(d.links && u.id in d.links) && u.memberId === m.id) })), cycle: cur, eligible: id ? d.cm[id] || [] : [],
         slots: d.slots.filter(s => s.cycleId === id), payouts: d.payouts.filter(p => p.cycleId === id),
         contributions: d.contributions.filter(c => c.cycleId === id), audit: d.audit.slice(0, 50),
         closedCycles: d.cycles.filter(c => c.status === 'CLOSED' && c.id !== id),
         registrations: (d.regs ?? []).filter(r => r.status === 'PENDING'),
         payments: (d.pays ?? []).filter(x => x.cycleId === id && (user.role !== 'MEMBER' || x.memberId === user.memberId)),
         feed: (d.pays ?? []).filter(x => x.cycleId === id && (x.status === 'PENDING' || x.status === 'APPROVED')).map((x): FeedItem => ({ id: x.id, memberId: x.memberId, memberName: d.members.find(m => m.id === x.memberId)?.name ?? '?', month: x.month, method: x.method, amount: x.amount, status: x.status, submittedAt: x.submittedAt })),
-        payInfo: d.payInfo ?? null,
+        payInfo: d.payInfo ?? null, payAccount: d.payAccount ?? null,
       } as Snapshot;
     },
     addMember: n => tx(d => {
@@ -110,6 +112,7 @@ export function makeDemoRepo(user: User): Repo {
     }),
     setContribution: a => tx(d => {
       assertCan(user.role, 'contribution.confirm');
+      if (a.memberId === user.memberId) throw new Error('You cannot confirm your own contribution. Send it with Pay my contribution; the other staff member approves it.');
       const c = cyc(d, a.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('Cycle is not collecting');
       const i = d.contributions.findIndex(x => x.cycleId === c.id && x.memberId === a.memberId && x.month === a.month);
       const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: a.memberId, month: a.month, amount: c.contribution, status: a.status, method: a.method, paidOn: a.paidOn, confirmedBy: user.id };
@@ -146,8 +149,8 @@ export function makeDemoRepo(user: User): Repo {
     }),
     setBranding: a => tx(d => { assertCan(user.role, 'settings.general'); if ('logo' in a) d.logo = a.logo ?? null; if ('background' in a) d.bg = a.background ?? null; log(d, 'settings.branding', Object.keys(a)); }),
     submitPayment: async a => {
-      assertCan(user.role, 'payment.submit'); if (!user.memberId) throw new Error('Only an approved member can send a payment');
-      const proof = a.proof ? await blobToDataUrl(a.proof) : undefined;
+      assertCan(user.role, 'payment.submit'); if (!user.memberId) throw new Error('Your account is not linked to a member yet. Ask the Admin to link it.');
+      const proof = a.proof ? await blobToDataUrl(a.proof) : undefined;   // (the app no longer sends a picture; kept for old data)
       await tx(d => {
         const c = cyc(d, a.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
         const ref = a.reference.trim(), norm = (s: string) => s.replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -163,6 +166,7 @@ export function makeDemoRepo(user: User): Repo {
     },
     approvePayment: (id, force) => tx(d => {
       assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
+      if (s.memberId === user.memberId) throw new Error('You cannot approve your own payment. Ask the other staff member.');
       const c = cyc(d, s.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
       if (s.amount < c.contribution && !force) throw new Error(`The amount is less than the monthly contribution (${c.contribution}). Reject it, or approve with override.`);
       const i = d.contributions.findIndex(k => k.cycleId === c.id && k.memberId === s.memberId && k.month === s.month);
@@ -172,21 +176,33 @@ export function makeDemoRepo(user: User): Repo {
     }),
     rejectPayment: (id, reason) => tx(d => {
       assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
+      if (s.memberId === user.memberId) throw new Error('You cannot reject your own payment here. Ask the other staff member.');
       s.status = 'REJECTED'; s.decidedAt = new Date().toISOString(); s.rejectReason = reason.slice(0, 200); log(d, 'payment.reject', { id });
     }),
     proofUrl: async path => { const d = read(); const u = d.proofs?.[path]; if (!u) throw new Error('No picture saved'); return u; },
     setPayInfo: t => tx(d => { assertCan(user.role, 'contribution.confirm'); d.payInfo = t.slice(0, 600); log(d, 'settings.pay_info', {}); }),
+    setPayAccount: a => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const err = checkAccount(a); if (err) throw new Error(err);
+      const qr = a.qr?.trim() || null; if (qr) { const c = checkQrPayload(qr); if (!c.ok) throw new Error(c.error); }
+      d.payAccount = { method: a.method.trim(), name: a.name.trim(), number: normalizeNumber(a.number), qr, updatedAt: new Date().toISOString(), updatedBy: user.name }; log(d, 'settings.pay_account', { method: a.method, qr: !!qr });
+    }),
     updateMyProfile: a => tx(d => {
       const name = a.name.trim(); if (name.length < 2 || name.length > 80) throw new Error('Name must be 2-80 characters');
       (d.prof ||= {})[user.id] = { name, phone: a.phone?.trim() || undefined }; log(d, 'profile.update', { user: user.id });
     }),
-    listUsers: async () => { assertCan(user.role, 'users.manage'); const d = read(); return DEMO_USERS.map(u => ({ id: u.id, name: d.prof?.[u.id]?.name ?? u.name, phone: d.prof?.[u.id]?.phone, email: u.email, role: d.roles?.[u.id] ?? u.role, memberId: u.memberId } as Profile)); },
+    listUsers: async () => { assertCan(user.role, 'users.manage'); const d = read(); return DEMO_USERS.map(u => ({ id: u.id, name: d.prof?.[u.id]?.name ?? u.name, phone: d.prof?.[u.id]?.phone, email: u.email, role: d.roles?.[u.id] ?? u.role, memberId: getDemoUser(u.id)?.memberId } as Profile)); },
     setRole: (id, role) => tx(d => {
       assertCan(user.role, 'users.manage'); if (id === user.id) throw new Error('You cannot change your own role');
       const cur = d.roles?.[id] ?? DEMO_USERS.find(u => u.id === id)?.role; if (!cur) throw new Error('Unknown user');
       const admins = DEMO_USERS.filter(u => (d.roles?.[u.id] ?? u.role) === 'ADMIN').length;
       if (cur === 'ADMIN' && role !== 'ADMIN' && admins <= 1) throw new Error('There must be at least one Admin');
       (d.roles ||= {})[id] = role; log(d, 'role.change', { id, from: cur, to: role });
+    }),
+    linkMember: (id, memberId) => tx(d => {
+      assertCan(user.role, 'users.manage'); if (!DEMO_USERS.some(u => u.id === id)) throw new Error('Unknown user');
+      if (memberId && !d.members.some(x => x.id === memberId && !x.archived)) throw new Error('Member not found');
+      if (memberId && DEMO_USERS.some(u => u.id !== id && getDemoUser(u.id)?.memberId === memberId)) throw new Error('That member is already linked to another account');
+      (d.links ||= {})[id] = memberId; log(d, 'user.link', { id, memberId });
     }),
     approveRegistration: (regId, memberId) => tx(d => {
       assertCan(user.role, 'member.manage');

@@ -62,6 +62,7 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
         payments: (py.data || []).map((x: any): PaymentSubmission => ({ id: x.id, cycleId: x.cycle_id, memberId: x.member_id, month: x.month, method: x.method, amount: Number(x.amount), reference: x.reference, paidAt: x.paid_at ?? undefined, proofPath: x.proof_path ?? undefined, status: x.status, submittedAt: x.submitted_at, decidedAt: x.decided_at ?? undefined, rejectReason: x.reject_reason ?? undefined })),
         feed: ((fd.data as any[]) || []).map((x): FeedItem => ({ id: x.id, memberId: x.member_id, memberName: x.member_name, month: x.month, method: x.method, amount: Number(x.amount), status: x.status, submittedAt: x.submitted_at })),
         payInfo: (st.data as any)?.pay_info ?? null,
+        payAccount: (st.data as any)?.pay_number ? { method: (st.data as any).pay_method ?? '', name: (st.data as any).pay_name ?? '', number: (st.data as any).pay_number, qr: (st.data as any).pay_qr ?? null, updatedAt: (st.data as any).pay_updated_at ?? undefined, updatedBy: names.get((st.data as any).pay_updated_by) as string | undefined } : null,
         registrations: (rg.data || []).map((r: any): Registration => ({ id: r.id, userId: r.user_id, name: r.full_name, phone: r.phone ?? undefined, email: r.email ?? undefined, status: r.status, createdAt: r.created_at })),
       } as Snapshot;
     },
@@ -95,12 +96,14 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
     rejectPayment: (id, reason) => rpc('reject_payment', { p_id: id, p_reason: reason }),
     async proofUrl(path) { const r = await supabase.storage.from('payment-proofs').createSignedUrl(path, 120); if (r.error || !r.data) throw new Error('Could not open the picture'); return r.data.signedUrl; },
     setPayInfo: t => rpc('set_pay_info', { p_text: t }),
+    setPayAccount: a => rpc('set_pay_account', { p_method: a.method, p_name: a.name, p_number: a.number, p_qr: a.qr ?? null }),
     updateMyProfile: a => rpc('update_my_profile', { p_name: a.name, p_phone: a.phone ?? null }),
     async listUsers() {
       const r = await supabase.rpc('admin_list_users'); if (r.error) throw new Error(r.error.message);
       return (r.data || []).map((p: any): Profile => ({ id: p.id, name: p.full_name, phone: p.phone ?? undefined, email: p.email ?? undefined, role: p.role, memberId: p.member_id ?? undefined }));
     },
     setRole: (userId, role) => rpc('set_user_role', { p_user: userId, p_role: role }),
+    linkMember: (userId, memberId) => rpc('admin_link_member', { p_user: userId, p_member: memberId }),
     approveRegistration: (regId, memberId) => rpc('approve_registration', { p_reg: regId, p_member: memberId ?? null }),
     rejectRegistration: (regId, reason) => rpc('reject_registration', { p_reg: regId, p_reason: reason }),
   };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReceipt } from '../src/lib/receipt.ts';
+import { parseReceipt, mergeReceipts, receiptComplete } from '../src/lib/receipt.ts';
 
 test('GCash receipt', () => {
   const r = parseReceipt('Express Send\nSent via GCash\nAmount Sent   ₱1,000.00\nTotal Amount Sent   1,000.00\nRef No. 1234 567 890123\nNov 26, 2026 10:15 AM');
@@ -22,4 +22,17 @@ test('the app named first is the sender (bank sending to GCash)', () => {
 });
 test('unreadable text gives empty fields, not wrong ones', () => {
   assert.deepEqual(parseReceipt('xyz qwerty'), { method: undefined, amount: undefined, reference: undefined, paidAt: undefined });
+});
+test('GCash receipt cropped without its logo (only the bottom part is visible)', () => {
+  const r = parseReceipt('Total Amount Sent   P103.00\nRef No. 9047 765 371453\nNov 28, 2026 8:57 AM\n279g (gCO2e)\nBy going digital, you reduce your carbon footprint');
+  assert.deepEqual(r, { method: 'GCash', amount: 103, reference: '9047765371453', paidAt: '2026-11-28' });
+});
+test('other date styles', () => {
+  assert.equal(parseReceipt('28 Nov 2026 08:57').paidAt, '2026-11-28');
+  assert.equal(parseReceipt('11/28/2026').paidAt, '2026-11-28');
+  assert.equal(parseReceipt('2026/11/28').paidAt, '2026-11-28');
+});
+test('merging passes keeps the first value found', () => {
+  const m = mergeReceipts({ amount: 100 }, { amount: 200, reference: 'ABCD1234' });
+  assert.deepEqual(m, { method: undefined, amount: 100, reference: 'ABCD1234', paidAt: undefined }); assert.equal(receiptComplete(m), false);
 });

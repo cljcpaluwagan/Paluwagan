@@ -11,16 +11,19 @@ const BANKS: [RegExp, string][] = [
 ];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONEY = /\d{1,3}(?:,\d{3})+\.\d{2}|\d+\.\d{2}/g;
+const fixOcr = (t: string) => t.replace(/(\d)[,\s](\d{2})(?!\d)(?=\s*$)/gm, '$1.$2');   // "103 00" or "103,00" at the end of a line -> "103.00"
 const IGNORE = /fee|balance|available|change|charge/i;
 const LABEL = /amount|total|sent|you paid|paid|transfer/i;
 
 export function detectMethod(text: string): string | undefined {
   let best: { i: number; name: string } | undefined;
   for (const [re, name] of BANKS) { const m = re.exec(text); if (m && (!best || m.index < best.i)) best = { i: m.index, name }; }   // the app named first is the sender
-  return best?.name;
+  if (best) return best.name;
+  if (/\b\d{4}\s?\d{3}\s?\d{6}\b/.test(text) || /total amount sent|express send|carbon footprint/i.test(text)) return 'GCash';   // the GCash receipt layout, when the logo text itself was not readable
+  return undefined;
 }
-export function detectAmount(text: string): number | undefined {
-  const lines = text.split(/\r?\n/);
+export function detectAmount(raw: string): number | undefined {
+  const text = fixOcr(raw), lines = text.split(/\r?\n/);
   const toNum = (s: string) => Number(s.replace(/,/g, ''));
   for (let i = 0; i < lines.length; i++) {          // a labelled line first ("Amount Sent", "Total Amount")
     if (!LABEL.test(lines[i]) || IGNORE.test(lines[i])) continue;
@@ -41,15 +44,24 @@ export function detectReference(text: string): string | undefined {
     if (v.length < 6 && lines[i + 1]) v = clean(lines[i + 1].split(/\s{3,}/)[0]);          // value on the next line
     if (v.length >= 6) return v.slice(0, 40);
   }
-  const g = /\b\d{4}\s\d{3}\s\d{6}\b/.exec(text);                                        // GCash style 13 digits
+  const g = /\b\d{4}\s?\d{3}\s?\d{6}\b/.exec(text);                                    // GCash style 13 digits
   return g ? clean(g[0]) : undefined;
 }
 export function detectDate(text: string): string | undefined {
-  const iso = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(text); if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  const m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i.exec(text);
-  if (!m) return undefined;
-  return `${m[3]}-${String(MONTHS.indexOf(m[1].toLowerCase()) + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  const ok = (y: number, mo: number, d: number) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2020 && y <= 2100 ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : undefined;
+  const mon = (w: string) => MONTHS.indexOf(w.slice(0, 3).toLowerCase()) + 1;
+  let m = /\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(text); if (m) { const r = ok(+m[1], +m[2], +m[3]); if (r) return r; }
+  m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/i.exec(text); if (m) { const r = ok(+m[3], mon(m[1]), +m[2]); if (r) return r; }   // Nov 28, 2026
+  m = /\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(20\d{2})\b/i.exec(text); if (m) { const r = ok(+m[3], mon(m[2]), +m[1]); if (r) return r; }       // 28 Nov 2026
+  m = /\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(text); if (m) { const r = +m[1] > 12 ? ok(+m[3], +m[2], +m[1]) : ok(+m[3], +m[1], +m[2]); if (r) return r; }                   // 11/28/2026 (month first, as in the Philippines)
+  return undefined;
 }
 export function parseReceipt(text: string): ParsedReceipt {
   return { method: detectMethod(text), amount: detectAmount(text), reference: detectReference(text), paidAt: detectDate(text) };
 }
+
+/** Combines the results of several reading passes: the first value found for each box wins. */
+export function mergeReceipts(a: ParsedReceipt, b: ParsedReceipt): ParsedReceipt {
+  return { method: a.method ?? b.method, amount: a.amount ?? b.amount, reference: a.reference ?? b.reference, paidAt: a.paidAt ?? b.paidAt };
+}
+export const receiptComplete = (r: ParsedReceipt) => !!r.method && r.amount !== undefined && !!r.reference;

@@ -165,3 +165,5 @@ img.group-pic{width:80px;height:80px;object-fit:contain;background:transparent;b
 .pay-preview{width:100%;max-height:300px;object-fit:contain;border-radius:12px;margin:8px 0;background:rgba(0,0,0,.15)}
 small.pre{white-space:pre-wrap;display:block;margin:6px 0;font-size:13px}
 .wide{margin-bottom:8px}
+.acct{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:12px;background:rgba(7,95,224,.08)}.acct strong{font-size:17px;letter-spacing:.5px}.acct .btn{padding:6px 10px;font-size:12px}
+.qrbox{display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0}.qr-img{width:min(260px,100%);aspect-ratio:1;border-radius:12px;background:#fff;image-rendering:pixelated}

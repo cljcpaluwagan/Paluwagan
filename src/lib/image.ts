@@ -18,11 +18,11 @@ export function blobToDataUrl(b: Blob): Promise<string> {
   return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error('Could not read the picture')); r.readAsDataURL(b); });
 }
 /** Resizes a picked photo/screenshot to a JPEG blob. ocrBoost = grey + contrast, which helps text recognition. */
-export function shrinkImage(file: Blob, maxSide: number, quality = 0.8, ocrBoost = false): Promise<Blob> {
+export function shrinkImage(file: Blob, maxSide: number, quality = 0.8, ocrBoost = false, allowUpscale = false): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
-      const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const k = allowUpscale ? maxSide / Math.max(img.width, img.height) : Math.min(1, maxSide / Math.max(img.width, img.height));
       const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
       const g = c.getContext('2d'); if (!g) { reject(new Error('Image not supported')); return; }
       g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);

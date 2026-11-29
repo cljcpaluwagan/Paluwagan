@@ -7,6 +7,7 @@ export interface User { id: string; name: string; role: Role; memberId?: string;
 export interface Registration { id: string; userId: string; name: string; phone?: string; email?: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; createdAt: string }
 export interface PaymentSubmission { id: string; cycleId: string; memberId: string; month: string; method: string; amount: number; reference: string; paidAt?: string; proofPath?: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; submittedAt: string; decidedAt?: string; rejectReason?: string }
 export interface FeedItem { id: string; memberId: string; memberName: string; month: string; method: string; amount: number; status: 'PENDING' | 'APPROVED' | 'REJECTED'; submittedAt: string }
+export interface PayAccount { method: string; name: string; number: string; qr?: string | null; updatedAt?: string; updatedBy?: string }   // qr = the TEXT inside the cashier's QR (never a picture)
 export interface Profile { id: string; name: string; phone?: string; email?: string; role: Role; memberId?: string }
 export interface Member { id: string; name: string; archived: boolean; pendingDecision: boolean; linked?: boolean }
 export interface Cycle {
@@ -47,7 +48,8 @@ export interface Snapshot {
   closedCycles: Cycle[];
   payments: PaymentSubmission[];   // staff: everyone's; member: only their own
   feed: FeedItem[];                // what every member may see: who sent money, how, how much
-  payInfo?: string | null;         // where to send the money
+  payInfo?: string | null;         // extra notes for members
+  payAccount?: PayAccount | null;  // the group's GCash / Maya / bank account
   registrations: Registration[];   // pending sign-ups (staff only)
   logo?: string | null;        // uploaded group logo (data URL)
   background?: string | null;  // uploaded app background (data URL)

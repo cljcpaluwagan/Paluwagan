@@ -14,11 +14,12 @@ export default function Home() {
   const mine = snap.contributions.find(x => x.memberId === user.memberId && x.month === month);
   const slot = snap.slots.find(s => s.memberId === user.memberId);
   const pr = c ? progress(c, snap.eligible, snap.slots, snap.payouts) : null;
-  const waitingCount = snap.payments.filter(p => p.status === 'PENDING').length;
+  const waitingCount = snap.payments.filter(p => p.status === 'PENDING' && p.memberId !== user.memberId).length;   // your own payment is approved by the other staff member
   const paidNow = snap.contributions.filter(x => x.month === month && x.status === 'PAID').length;
   const tiles: [typeof Mail, string, Screen][] = isMember
     ? [[CalendarDays, 'My Payout Schedule', 'schedule'], [FileText, 'My Payment History', 'payments'], [Mail, 'Message Admin', 'messages'], [ScanLine, 'Pay / Upload proof', 'payproof']]
-    : [[Wallet, 'Do Collection', 'collection'], [CalendarDays, 'Payout Schedule', 'schedule'], [ClipboardList, 'Cycle', 'cycle'], [Users, 'Members', 'members']];
+    : [[Wallet, 'Do Collection', 'collection'], [CalendarDays, 'Payout Schedule', 'schedule'], [ClipboardList, 'Cycle', 'cycle'], [Users, 'Members', 'members'],
+       ...(user.memberId ? [[ScanLine, 'Pay my contribution', 'payproof'], [FileText, 'My Payment History', 'payments']] as [typeof Mail, string, Screen][] : [])];
   const st = slot ? stageText(payoutStage(slot, snap.eligible, snap.contributions, today)) : null;
   return (
     <Phone title={snap.title} active={0}>
@@ -28,7 +29,7 @@ export default function Home() {
           {isMember
             ? <div><small>My Contribution Status</small><b>{fmtMonth(month)}</b><strong>{peso(c?.contribution ?? 0)}</strong></div>
             : <div><small>{c ? c.name + ' · ' + c.status.replace(/_/g, ' ') : 'No cycle yet'}</small><b>{fmtMonth(month)}</b><strong>{paidNow} / {snap.eligible.length} paid</strong></div>}
-          {isMember && (mine?.status === 'PAID' ? <Pill>✓ Paid</Pill> : <Pill tone="orange">Pending</Pill>)}
+          {(isMember || user.memberId) && (mine?.status === 'PAID' ? <Pill>✓ Paid</Pill> : <Pill tone="orange">Pending</Pill>)}
         </div>
       </Card>
       <div className="tiles">{tiles.map(([I, t, to]) => <Card key={t} onClick={() => go(to)}><I /><b>{t}</b></Card>)}</div>

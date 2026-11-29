@@ -20,9 +20,11 @@ export interface Repo {
   rejectPayment(id: string, reason: string): Promise<void>;
   proofUrl(path: string): Promise<string>;
   setPayInfo(text: string): Promise<void>;
+  setPayAccount(a: { method: string; name: string; number: string; qr?: string | null }): Promise<void>;
   updateMyProfile(a: { name: string; phone?: string }): Promise<void>;
   listUsers(): Promise<Profile[]>;                      // Admin
   setRole(userId: string, role: Role): Promise<void>;   // Admin
+  linkMember(userId: string, memberId: string | null): Promise<void>;   // Admin: connect a Cashier/Admin account to its own member record
   approveRegistration(regId: string, memberId?: string): Promise<void>;
   rejectRegistration(regId: string, reason: string): Promise<void>;
   /** undefined = leave as is, null = reset to default */

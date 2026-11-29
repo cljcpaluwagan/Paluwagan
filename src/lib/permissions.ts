@@ -9,7 +9,7 @@ const A: Role[] = ['ADMIN'], C: Role[] = ['CASHIER'], AC: Role[] = ['ADMIN', 'CA
 export const PERMISSIONS: Record<Action, Role[]> = {
   'cycle.create': A, 'cycle.activate': A, 'cycle.close': A, 'cycle.rejectReview': A,
   'cycle.submitReview': C, 'schedule.edit': C, 'payout.release': C,   // only CASHIER confirms an actual release
-  'contribution.confirm': AC, 'member.manage': AC, 'users.manage': A, 'payment.submit': ['MEMBER'], 'member.decide': A,
+  'contribution.confirm': AC, 'member.manage': AC, 'users.manage': A, 'payment.submit': ['MEMBER', 'CASHIER', 'ADMIN'], 'member.decide': A,
   'settings.general': A,                                               // CASHIER: no general settings / app title
   'audit.view': AC, 'finance.view': AC,
 };
