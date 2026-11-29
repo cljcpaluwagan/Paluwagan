@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { NOT_CONNECTED } from './config';
+import { APP_VERSION, NOT_CONNECTED } from './config';
+import { applyLiveUpdate } from './lib/liveUpdate'; import { checkForUpdate, openUrl } from './lib/updateCheck';
 import { liveUpdateReady } from './lib/liveUpdate';
 import { AppProvider, useApp, Screen } from './state/AppContext';
 import UpdateBanner from './components/UpdateBanner';
@@ -20,6 +21,8 @@ function Shell() {
   return <div className="app"><UpdateBanner /><div className="preview-stage">{loading ? <div className="phone"><p className="center muted" style={{ margin: 'auto' }}>Loading…</p></div> : <S />}</div></div>;
 }
 function NotConnected() {
-  return <div className="app"><div className="preview-stage"><section className="phone login"><div className="login-form" style={{ margin: 'auto 14px', padding: 18 }}><b className="select-role">Not connected to the database</b><p className="center">This build has no Supabase keys, so it cannot open real data. Add <b>VITE_SUPABASE_URL</b> and <b>VITE_SUPABASE_ANON_KEY</b> as GitHub secrets (Settings → Secrets → Actions), run the build again, then install the new app.</p></div></section></div></div>;
+  return <div className="app"><div className="preview-stage"><section className="phone login"><div className="login-form" style={{ margin: 'auto 14px', padding: 18 }}><b className="select-role">Not connected to the database</b><p className="center">This build has no Supabase keys, so it cannot open real data. Add <b>VITE_SUPABASE_URL</b> and <b>VITE_SUPABASE_ANON_KEY</b> as GitHub secrets (Settings → Secrets → Actions), run the build again, then install the new app.</p>
+    <p className="center muted">App version: v{APP_VERSION}</p>
+    <button onClick={async () => { try { const v = await applyLiveUpdate(true); if (v) return; const u = await checkForUpdate(); if (u) { if (window.confirm(`Version ${u.version} is ready. Download it now?`)) openUrl(u.url); } else alert('No newer build found. Check that the GitHub build finished (green) after you added the secrets.'); } catch (e: any) { alert('Update check failed: ' + (e.message || 'try again')); } }}>Check for updates</button></div></section></div></div>;
 }
 export default function App() { if (NOT_CONNECTED) return <NotConnected />; return <AppProvider><Shell /></AppProvider>; }
