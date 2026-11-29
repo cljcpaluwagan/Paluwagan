@@ -166,7 +166,6 @@ export function makeDemoRepo(user: User): Repo {
     },
     approvePayment: (id, force) => tx(d => {
       assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
-      if (s.memberId === user.memberId) throw new Error('You cannot approve your own payment. Ask the other staff member.');
       const c = cyc(d, s.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
       s.status = 'APPROVED'; s.decidedAt = new Date().toISOString();   // partial payments are counted; the month is PAID only when the approved payments add up to the contribution
       const total = (d.pays ?? []).filter(x => x.cycleId === c.id && x.memberId === s.memberId && x.month === s.month && x.status === 'APPROVED').reduce((t, x) => t + x.amount, 0);
@@ -179,7 +178,6 @@ export function makeDemoRepo(user: User): Repo {
     }),
     rejectPayment: (id, reason) => tx(d => {
       assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
-      if (s.memberId === user.memberId) throw new Error('You cannot reject your own payment here. Ask the other staff member.');
       s.status = 'REJECTED'; s.decidedAt = new Date().toISOString(); s.rejectReason = reason.slice(0, 200); log(d, 'payment.reject', { id });
     }),
     proofUrl: async path => { const d = read(); const u = d.proofs?.[path]; if (!u) throw new Error('No picture saved'); return u; },

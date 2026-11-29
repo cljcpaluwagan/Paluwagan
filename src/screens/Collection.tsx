@@ -24,7 +24,7 @@ export default function Collection() {
   const sentWaiting = (id: string) => snap.feed.some(x => x.memberId === id && x.month === period && x.status === 'PENDING');
   const toggle = (id: string) => {
     if (!staff || !open) return;
-    if (id === user.memberId) return notify('This is your own contribution. Use Pay my contribution; the other staff member approves it.');
+    if (id === user.memberId) return notify('This is your own contribution. Use Pay my contribution, then approve it in Payment approvals.');
     const isPaid = !!paidOf(id);
     if (isPaid && !window.confirm(`Mark ${nameOf(id)} as NOT paid for ${fmtMonth(period)}?`)) return;
     run(r => r.setContribution({ cycleId: c.id, memberId: id, month: period, status: isPaid ? 'PENDING' : 'PAID', method: isPaid ? undefined : method, paidOn: isPaid ? undefined : todayISO() }), isPaid ? 'Marked pending' : `${nameOf(id)} confirmed paid`);

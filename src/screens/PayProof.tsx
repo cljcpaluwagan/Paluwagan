@@ -30,7 +30,6 @@ export default function PayProof() {
   if (!can(user.role, 'payment.submit')) return <Phone title="Pay by bank / e-wallet" active={1} back><Note>Your role cannot send payments here.</Note></Phone>;
   if (!user.memberId) return <Phone title="Pay by bank / e-wallet" active={1} back><Note tone="warn">Your account is not linked to a member record yet. Ask the Admin to link it (Settings → Users &amp; Roles).</Note></Phone>;
   if (!c || (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION')) return <Phone title="Pay by bank / e-wallet" active={1} back><Note tone="warn">No payments are being collected right now.</Note></Phone>;
-  const staff = user.role !== 'MEMBER';
 
   const mine = snap.payments.filter(p => p.memberId === user.memberId);
   const taken = new Set([...snap.contributions.filter(k => k.memberId === user.memberId && k.status === 'PAID').map(k => k.month), ...mine.filter(p => p.status === 'PENDING').map(p => p.month)]);   // a month with only a partial payment stays open, so the balance can be paid
@@ -71,7 +70,7 @@ export default function PayProof() {
     if (!cash && reference.replace(/[^A-Za-z0-9]/g, '').length < 4) return notify('Enter the reference number from your receipt.');
     const due = bal?.partial ? bal.balance : c.contribution;
     if (amount < due && !window.confirm(`${bal?.partial ? `Your balance for this month is ${peso(due)}` : `The monthly contribution is ${peso(due)}`} but you entered ${peso(amount)}. This is a partial payment: ${peso(Math.round((due - amount) * 100) / 100)} will still be due. Send anyway?`)) return;
-    const ok = await run(r => r.submitPayment({ cycleId: c.id, month: chosen, method, amount, reference, paidAt: cash ? undefined : f.paidAt || undefined }), cash ? (staff ? 'Cash payment sent. The other staff member will approve it once they receive the cash.' : 'Cash payment sent. The Cashier will approve it once the cash is received.') : staff ? 'Sent. The other staff member will approve it.' : 'Sent to the Cashier. Waiting for approval.');
+    const ok = await run(r => r.submitPayment({ cycleId: c.id, month: chosen, method, amount, reference, paidAt: cash ? undefined : f.paidAt || undefined }), cash ? 'Cash payment sent. The Cashier will approve it once the cash is received.' : 'Payment sent. Waiting for the Cashier to approve it.');
     if (ok) { setCash(false); clearPicture(); setMsg(''); setF({ method: '', amount: '', reference: '', paidAt: '' }); }
   };
   return (
@@ -103,8 +102,8 @@ export default function PayProof() {
         {cash ? <Field label="Paid by"><input value="Cash" disabled readOnly /></Field> : <Field label="Bank or e-wallet"><select value={f.method} onChange={e => setF({ ...f, method: e.target.value })}><option value="">Choose…</option>{METHODS.map(m => <option key={m}>{m}</option>)}</select></Field>}
         <Field label={cash ? 'Cash amount given (₱)' : 'Amount sent (₱)'}><input inputMode="decimal" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></Field>
         {!cash && <Field label="Reference number"><input value={f.reference} maxLength={40} autoCapitalize="characters" onChange={e => setF({ ...f, reference: e.target.value })} /></Field>}
-        <Btn onClick={send} disabled={reading || !chosen}>Send to the Cashier</Btn>
-        <small className="muted">{cash ? 'The Cashier confirms that the cash was received, then approves it.' : staff ? 'The other staff member (Cashier or Admin) checks the reference number against their records and approves it.' : 'The Cashier checks the reference number against their records and approves it.'} Then it shows as paid for everyone.</small></Card>
+        <Btn onClick={send} disabled={reading || !chosen}>Send payment</Btn>
+        <small className="muted">{cash ? 'The Cashier confirms that the cash was received, then approves it.' : 'The Cashier checks the reference number against their records and approves it.'} Then it shows as paid for everyone.</small></Card>
       {mine.length > 0 && <><Title>My payments</Title>{mine.slice(0, 8).map(p => (
         <Card key={p.id} className="mrow"><div className="mrow-in"><div className="mrow-info"><b>{fmtMonth(p.month)} · {peso(p.amount)}</b><small className="muted">{p.method} · sent {fmtDate(p.submittedAt.slice(0, 10))}{p.status === 'REJECTED' && p.rejectReason ? ` · ${p.rejectReason}` : ''}</small></div>
           <Pill tone={p.status === 'APPROVED' ? 'green' : p.status === 'REJECTED' ? 'orange' : 'blue'}>{p.status === 'APPROVED' ? 'Approved ✓' : p.status === 'REJECTED' ? 'Rejected' : 'Waiting'}</Pill></div></Card>))}</>}

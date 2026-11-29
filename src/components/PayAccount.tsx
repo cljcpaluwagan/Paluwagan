@@ -62,11 +62,11 @@ export function PayAccountForm() {
       <Field label="App or bank"><select value={method} onChange={e => setMethod(e.target.value)}>{METHODS.filter(m => m !== 'Other').map(m => <option key={m}>{m}</option>)}</select></Field>
       <Field label="Cashier account name"><input value={name} maxLength={80} placeholder="Juan Dela Cruz" onChange={e => setName(e.target.value)} /></Field>
       <Field label={/gcash|maya/i.test(method) ? `Cashier ${method} mobile number` : `Cashier ${method} account number`}><input inputMode="numeric" value={number} maxLength={30} placeholder="09XX XXX XXXX" onChange={e => setNumber(e.target.value)} /></Field>
-      <Btn tone="ghost" onClick={() => file.current?.click()} disabled={busy}><ScanLine size={16} /> {qr ? 'Replace QR' : 'Add my QR from a screenshot'}</Btn>
+      <Btn tone="ghost" className="qr-add" onClick={() => file.current?.click()} disabled={busy}><ScanLine size={16} /> {qr ? 'Replace QR' : 'Add my QR from a screenshot'}</Btn>
       <input ref={file} type="file" accept="image/*" hidden onChange={e => { read(e.target.files?.[0]); e.target.value = ''; }} />
       {img ? <div className="qrbox"><img className="qr-img" src={img} alt="QR preview" />{qrName && <small className="muted">The QR belongs to: <b>{qrName}</b></small>}
         <Btn tone="ghost" onClick={() => { setQr(null); setQrName(''); }}>Remove QR</Btn></div>
-        : <><GrayImage square icon={<QrCode size={36} />} label="No QR yet" /><Note>In GCash open <b>QR → Receive Money → Save / Screenshot</b>, then add it here. A QR cannot be made from the number alone, because GCash and Maya QR codes carry codes only your own app can give. The app checks the QR and redraws it cleanly.</Note></>}
+        : <div className="qrbox"><GrayImage square icon={<QrCode size={36} />} label="No QR yet" /><Note>In GCash open <b>QR → Receive Money → Save / Screenshot</b>, then add it here. A QR cannot be made from the number alone, because GCash and Maya QR codes carry codes only your own app can give. The app checks the QR and redraws it cleanly.</Note></div>}
       <Btn onClick={save}><QrCode size={16} /> Save Cashier account</Btn>
     </Card>
   );

@@ -33,7 +33,7 @@ export default function Home() {
         </div>
       </Card>
       <div className="tiles">{tiles.map(([I, t, to]) => <Card key={t} onClick={() => go(to)}><I /><b>{t}</b></Card>)}</div>
-      {!isMember && <Card className="next-payout" onClick={() => go('approvals')}><ClipboardCheck /><div><b>Payment approvals</b><strong>{waitingCount} waiting</strong></div></Card>}
+      {user.role === 'CASHIER' && <Card className="next-payout" onClick={() => go('approvals')}><ClipboardCheck /><div><b>Payment approvals</b><strong>{waitingCount} waiting</strong></div></Card>}
       <PendingFeed />
       {isMember
         ? <Card className="next-payout" onClick={() => go('schedule')}><Gift /><div><b>Next Payout</b><strong>{slot ? fmtDate(slot.date) : 'Not scheduled'}</strong></div>{st && <Pill tone={st.tone}>{st.short}</Pill>}</Card>

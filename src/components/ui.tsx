@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-export const Btn = ({ children, onClick, tone = 'main', disabled }: { children: React.ReactNode; onClick?: () => void; tone?: 'main' | 'ghost' | 'danger'; disabled?: boolean }) =>
-  <button className={'btn ' + tone} onClick={onClick} disabled={disabled}>{children}</button>;
+export const Btn = ({ children, onClick, tone = 'main', disabled, className = '' }: { children: React.ReactNode; onClick?: () => void; tone?: 'main' | 'ghost' | 'danger'; disabled?: boolean; className?: string }) =>
+  <button className={('btn ' + tone + ' ' + className).trim()} onClick={onClick} disabled={disabled}>{children}</button>;
 export const Field = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="fld"><small>{label}</small>{children}</label>;
 export const Title = ({ children }: { children: React.ReactNode }) => <div className="section-title">{children}</div>;
 export const Note = ({ children, tone = 'info' }: { children: React.ReactNode; tone?: 'info' | 'warn' | 'bad' }) => <div className={'note ' + tone}>{children}</div>;

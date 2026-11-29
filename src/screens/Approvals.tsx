@@ -9,10 +9,10 @@ import type { PaymentSubmission } from '../types';
 import { monthBalance } from '../lib/balance';
 
 function ApprovalCard({ p, contribution }: { p: PaymentSubmission; contribution: number }) {
-  const { run, repo, notify, nameOf, user, snap, today } = useApp(); const [img, setImg] = useState('');
+  const { run, repo, notify, nameOf, snap, today } = useApp(); const [img, setImg] = useState('');
   const before = monthBalance(snap?.payments ?? [], snap?.contributions ?? [], p.cycleId, p.memberId, p.month, contribution);   // what was already approved for this month
   const left = Math.round((before.balance - p.amount) * 100) / 100;
-  const name = nameOf(p.memberId), short = left > 0, own = !!user?.memberId && p.memberId === user.memberId;
+  const name = nameOf(p.memberId), short = left > 0;
   const view = async () => { if (!p.proofPath) return; try { setImg(await repo!.proofUrl(p.proofPath)); } catch (e: any) { notify(e.message || 'Could not open the picture'); } };
   const isCash = p.method === 'Cash';
   const approve = () => {
@@ -28,8 +28,7 @@ function ApprovalCard({ p, contribution }: { p: PaymentSubmission; contribution:
       {before.paid > 0 && <small className="muted">Already paid this month: {peso(before.paid)}</small>}
       {isCash ? <small className="muted">Cash payment: approve only after you have received the cash.</small> : <small className="muted">Reference: <b>{p.reference}</b>{p.paidAt ? ` · receipt date ${fmtDate(p.paidAt)}` : ''}</small>}
       {p.proofPath && (img ? <img className="pay-preview" src={img} alt="Receipt" /> : <Btn tone="ghost" onClick={view}>View receipt picture</Btn>)}
-      {own ? <Note>This is your own payment. The other staff member (Cashier or Admin) must approve it.</Note>
-        : <div className="btn-row"><Btn onClick={approve}>Approve</Btn><Btn tone="ghost" onClick={reject}>Reject</Btn></div>}
+      <div className="btn-row"><Btn onClick={approve}>Approve</Btn><Btn tone="ghost" onClick={reject}>Reject</Btn></div>
     </Card>
   );
 }
@@ -38,7 +37,7 @@ export default function Approvals() {
   const { user, snap, run, nameOf } = useApp();
   const [info, setInfo] = useState(snap?.payInfo ?? ''); const [tab, setTab] = useState<'approvals' | 'cashier'>('approvals');
   if (!user || !snap) return null;
-  if (!can(user.role, 'contribution.confirm')) return <Phone title="Payment approvals" active={1} back><Note tone="warn">Only the Cashier or Admin can approve payments.</Note></Phone>;
+  if (!can(user.role, 'contribution.confirm')) return <Phone title="Payment approvals" active={1} back><Note tone="warn">Only the Cashier can approve payments.</Note></Phone>;
   const c = snap.cycle;
   const pending = snap.payments.filter(p => p.status === 'PENDING'), decided = snap.payments.filter(p => p.status !== 'PENDING').slice(0, 10);
   return (
@@ -50,7 +49,7 @@ export default function Approvals() {
           <Btn tone="ghost" onClick={() => run(r => r.setPayInfo(info), 'Saved')}>Save</Btn></Card>
         {snap.payAccount && <><Title>What members see</Title><Card className="form"><PayAccountView /></Card></>}
       </> : <>
-        <Note>Check each reference number and amount against your own GCash, Maya or bank records before you approve. The numbers were read automatically from the receipt and can be wrong. Your own payment is approved by the other staff member.</Note>
+        <Note>Check each reference number and amount against your own GCash, Maya or bank records before you approve. The numbers were read automatically from the receipt and can be wrong.</Note>
         <Title>Waiting for approval ({pending.length})</Title>
         {c ? pending.map(p => <ApprovalCard key={p.id} p={p} contribution={c.contribution} />) : null}
         {pending.length === 0 && <Card><p className="muted">Nothing is waiting.</p></Card>}
