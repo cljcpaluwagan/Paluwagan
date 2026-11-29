@@ -102,6 +102,10 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
     setPayInfo: t => rpc('set_pay_info', { p_text: t }),
     setPayAccount: a => rpc('set_pay_account', { p_method: a.method, p_name: a.name, p_number: a.number, p_qr: a.qr ?? null }),
     sendMessage: a => rpc('send_message', { p_to: _user.role === 'MEMBER' ? null : a.toId, p_body: a.text }),
+    restoreMember: id => rpc('restore_member', { p_id: id }),
+    renameMember: (id, name) => rpc('rename_member', { p_id: id, p_name: name }),
+    deleteMember: id => rpc('delete_member', { p_id: id }),
+    recordPayment: a => rpc('record_payment', { p_cycle: a.cycleId, p_member: a.memberId, p_month: a.month, p_method: a.method, p_amount: a.amount }),
     sendReminder: a => rpc('send_reminder', { p_member: a.memberId, p_month: a.month, p_body: a.text }),
     updateMyProfile: a => rpc('update_my_profile', { p_name: a.name, p_phone: a.phone ?? null }),
     async listUsers() {

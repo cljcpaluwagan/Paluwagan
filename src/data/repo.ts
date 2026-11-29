@@ -5,6 +5,10 @@ export interface Repo {
   load(): Promise<Snapshot>;
   addMember(name: string): Promise<void>;
   archiveMember(id: string): Promise<void>;
+  restoreMember(id: string): Promise<void>;
+  renameMember(id: string, name: string): Promise<void>;
+  deleteMember(id: string): Promise<void>;   // only a member with no payments, schedule or cycle history; otherwise archive
+  recordPayment(a: { cycleId: string; memberId: string; month: string; method: string; amount: number }): Promise<void>;   // Cashier: manual approval (cash, GCash, mobile banking ...)
   decideMember(id: string, d: 'CURRENT' | 'NEXT'): Promise<void>;
   createCycle(a: NewCycle): Promise<void>;
   saveSchedule(a: SaveSchedule): Promise<void>;

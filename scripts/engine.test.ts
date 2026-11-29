@@ -136,3 +136,8 @@ test('inbox / sent: member writes to Admin only, Admin sees it and can reply', a
   const adm = boxes({ id: 'ua', role: 'ADMIN' }, snap, () => '?');
   assert.deepEqual(adm.inbox.map(i => i.id), ['x1']); assert.equal(adm.inbox[0].replyToId, 'um'); assert.deepEqual(adm.sent.map(i => i.id), ['x2', 'rr1']);
 });
+
+test('progress totals are all numbers (regression: a comment once swallowed releasedAmount and crashed the Cycle screen)', () => {
+  const members = ids(24), slots = generateSchedule(cfg(2), members), p = progress(cycle(), members, slots, []);
+  for (const k of ['scheduledAmount', 'releasedAmount', 'remainingMonths', 'pct'] as const) assert.equal(typeof p[k], 'number', k);
+});

@@ -95,7 +95,8 @@ export function progress(cycle: Cycle, eligible: string[], slots: Slot[], payout
   const months = new Set(slots.map(s => s.month)).size;
   return {
     eligible: eligible.length, scheduled: new Set(slots.map(s => s.memberId)).size, paid, awaiting: eligible.length - paid,
-    scheduledAmount: months * pot,   // grand total of the cycle = one pot per payout month (24 x 1000 x 12 = 288,000) releasedAmount: payouts.reduce((a, p) => a + p.amount, 0),
+    // scheduledAmount = grand total of the cycle: one pot per payout month (24 x 1000 x 12 = 288,000)
+    scheduledAmount: months * pot, releasedAmount: payouts.reduce((a, p) => a + p.amount, 0),
     remainingMonths: new Set(open.map(s => s.month)).size,
     pct: eligible.length ? Math.round((paid / eligible.length) * 100) : 0,
     extended: months > TARGET_MONTHS, months,

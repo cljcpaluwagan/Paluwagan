@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CalendarDays, Users } from 'lucide-react';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
-import { fmtMonth, monthOf, peso, todayISO } from '../lib/dates';
+import { fmtMonth, monthOf, peso } from '../lib/dates';
 import { lastMonth } from '../lib/engine';
-import { monthRange } from '../components/ui';
+import { Btn, Field, NumInput, monthRange } from '../components/ui';
 import { monthBalance } from '../lib/balance';
 import { can } from '../lib/permissions';
 
 export default function Collection() {
   const { user, snap, today, run, nameOf, go, notify } = useApp();
-  const [period, setPeriod] = useState(monthOf(today)); const [method, setMethod] = useState('Cash');
+  const [period, setPeriod] = useState(monthOf(today));
+  const [pay, setPay] = useState<null | { id: string; max: number }>(null); const [amt, setAmt] = useState(0); const [method, setMethod] = useState('Cash');
   if (!snap || !user) return null;
   const c = snap.cycle; const staff = can(user.role, 'contribution.confirm');
   if (!c) return <Phone title="Do Collection" active={1} back right="home"><Card><p className="muted">No payout cycle yet. An Admin must create one.</p></Card></Phone>;
@@ -25,24 +27,38 @@ export default function Collection() {
   const toggle = (id: string) => {
     if (!staff || !open) return;
     if (id === user.memberId) return notify('This is your own contribution. Use Pay my contribution, then approve it in Payment approvals.');
-    const isPaid = !!paidOf(id);
-    if (isPaid && !window.confirm(`Mark ${nameOf(id)} as NOT paid for ${fmtMonth(period)}?`)) return;
-    run(r => r.setContribution({ cycleId: c.id, memberId: id, month: period, status: isPaid ? 'PENDING' : 'PAID', method: isPaid ? undefined : method, paidOn: isPaid ? undefined : todayISO() }), isPaid ? 'Marked pending' : `${nameOf(id)} confirmed paid`);
+    if (paidOf(id)) {   // already paid: allow an undo
+      if (!window.confirm(`Mark ${nameOf(id)} as NOT paid for ${fmtMonth(period)}?`)) return;
+      return void run(r => r.setContribution({ cycleId: c.id, memberId: id, month: period, status: 'PENDING' }), 'Marked pending');
+    }
+    const b = balOf(id), left = b.partial ? b.balance : c.contribution;   // manual approval: ask the amount and how it was paid
+    setAmt(left); setMethod('Cash'); setPay({ id, max: left });
+  };
+  const confirmPay = async () => {
+    if (!pay || amt <= 0) return;
+    const ok = await run(r => r.recordPayment({ cycleId: c.id, memberId: pay.id, month: period, method, amount: amt }), amt >= pay.max ? `${nameOf(pay.id)} confirmed paid` : `${peso(amt)} recorded for ${nameOf(pay.id)}`);
+    if (ok) setPay(null);
   };
   return (
     <Phone title="Do Collection" active={1} back right="home">
       <Card className="period"><CalendarDays /><div><small>Collection Period</small>
         <select value={period} onChange={e => setPeriod(e.target.value)}>{months.map(m => <option key={m} value={m}>{fmtMonth(m)}</option>)}</select></div></Card>
       <Card className="progress-card"><Users /><div><small>Group Progress</small><b>{paid} / {total} Members</b><div className="progress"><i style={{ width: pct + '%' }} /></div></div><strong>{pct}%</strong></Card>
-      {staff && open && <div className="method-row"><small>Payment method</small><select value={method} onChange={e => setMethod(e.target.value)}>{['Cash', 'GCash', 'Bank Transfer'].map(m => <option key={m}>{m}</option>)}</select></div>}
       <div className="member-list">{snap.eligible.map(id => { const m = snap.members.find(x => x.id === id); const p = paidOf(id); return (
         <div className="member" key={id} onClick={() => toggle(id)}>
           <div className="mini-avatar">{nameOf(id).split(' ').map(x => x[0]).join('').slice(0, 2)}</div><b>{nameOf(id)}{m?.archived ? ' (archived)' : ''}</b><strong>{peso(c.contribution)}</strong>
-          <Pill tone={p ? 'green' : sentWaiting(id) ? 'blue' : 'orange'}>{p ? '✓ Paid' : sentWaiting(id) ? 'Sent · waiting' : balOf(id).partial ? `Balance ${peso(balOf(id).balance)}` : 'Pending'}</Pill></div>); })}</div>
+          <Pill tone={p ? 'green' : sentWaiting(id) ? 'blue' : 'orange'}>{p ? '✓ Paid' : sentWaiting(id) ? 'Sent · waiting' : balOf(id).partial ? `Balance ${peso(balOf(id).balance)}` : staff && open ? 'Tap to confirm' : 'Pending'}</Pill></div>); })}</div>
       <Card className="totals"><div><small>Total Collected</small><b>{peso(paid * c.contribution + partialSum)}</b></div><div><small>Expected Amount</small><b>{peso(total * c.contribution)}</b></div></Card>
-      {staff && open && <p className="muted center">Tap a member to confirm or undo their payment.</p>}
+      {staff && open && <Card className="note-steps"><b>Manual approval (cash / mobile banking)</b><small className="muted">1. Tap a member that says “Tap to confirm”.<br />2. Enter the amount they paid and choose how (Cash, GCash, Maya, Mobile Banking…).<br />3. Press Confirm. Tap a ✓ Paid member again to undo.</small></Card>}
       {staff && open && user.memberId && <button className="wide" onClick={() => go('payproof')}>Pay my contribution</button>}
       <button className="wide" onClick={() => go('reports')}>▥　View Details</button>
+      {pay && createPortal(<div className="modal-back" role="dialog" aria-label="Confirm payment" onClick={() => setPay(null)}>
+        <div className="modal-box" onClick={e => e.stopPropagation()} style={{ alignItems: 'stretch', textAlign: 'left' }}>
+          <b>Confirm payment</b><small className="muted">{nameOf(pay.id)} · {fmtMonth(period)} · due {peso(pay.max)}</small>
+          <Field label="Amount paid (₱)"><NumInput value={amt} min={1} max={pay.max} onChange={setAmt} /></Field>
+          <Field label="Paid through"><select value={method} onChange={e => setMethod(e.target.value)}>{['Cash', 'GCash', 'Maya', 'Mobile Banking', 'Bank Transfer', 'Other'].map(m => <option key={m}>{m}</option>)}</select></Field>
+          {amt < pay.max && amt > 0 && <small className="muted">Less than {peso(pay.max)}: it is saved as a partial payment. Balance {peso(pay.max - amt)}.</small>}
+          <Btn disabled={amt <= 0} onClick={confirmPay}>Confirm {amt > 0 ? peso(amt) : ''}</Btn><Btn tone="ghost" onClick={() => setPay(null)}>Cancel</Btn></div></div>, document.body)}
     </Phone>
   );
 }

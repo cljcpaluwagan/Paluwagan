@@ -96,6 +96,33 @@ export function makeDemoRepo(user: User): Repo {
       const m = d.members.find(x => x.id === id); if (m) m.archived = true;   // cycle membership, slots, payouts untouched
       log(d, 'member.archive', { id });
     }),
+    restoreMember: id => tx(d => { assertCan(user.role, 'member.manage'); const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member'); m.archived = false; log(d, 'member.restore', { id }); }),
+    renameMember: (id, name) => tx(d => {
+      assertCan(user.role, 'member.manage'); const n = name.trim().slice(0, 80); if (n.length < 2) throw new Error('Enter the full name (2 to 80 letters).');
+      const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member'); const old = m.name; m.name = n; log(d, 'member.rename', { id, from: old, to: n });
+    }),
+    deleteMember: id => tx(d => {
+      assertCan(user.role, 'member.manage'); const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member');
+      const used = Object.values(d.cm).some(l => l.includes(id)) || d.slots.some(x => x.memberId === id) || d.payouts.some(x => x.memberId === id) || d.contributions.some(x => x.memberId === id) || (d.pays ?? []).some(x => x.memberId === id) || (d.linked ?? []).includes(id) || Object.values(d.links ?? {}).includes(id) || DEMO_USERS.some(u => u.memberId === id);
+      if (used) throw new Error(`${m.name} has payments, a schedule or an account. Archive instead - the history is kept.`);
+      d.members = d.members.filter(x => x.id !== id); log(d, 'member.delete', { id, name: m.name });
+    }),
+    recordPayment: a => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const c = cyc(d, a.cycleId);
+      if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
+      if (!(d.cm[c.id] || []).includes(a.memberId)) throw new Error('Not a member of this cycle');
+      if (a.memberId === user.memberId) throw new Error('This is your own contribution. Use Pay my contribution, then approve it in Payment approvals.');
+      const amount = Math.round(Number(a.amount)); if (!(amount > 0)) throw new Error('Enter the amount that was paid');
+      const now = new Date().toISOString();
+      (d.pays ||= []).unshift({ id: uid(), cycleId: c.id, memberId: a.memberId, month: a.month, method: a.method, amount, reference: 'MANUAL', paidAt: todayISO(), status: 'APPROVED', submittedAt: now, decidedAt: now });
+      const total = d.pays.filter(x => x.cycleId === c.id && x.memberId === a.memberId && x.month === a.month && x.status === 'APPROVED').reduce((t, x) => t + x.amount, 0);
+      if (total >= c.contribution) {
+        const i = d.contributions.findIndex(k => k.cycleId === c.id && k.memberId === a.memberId && k.month === a.month);
+        const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: a.memberId, month: a.month, amount: c.contribution, status: 'PAID', method: a.method, paidOn: todayISO(), confirmedBy: user.id };
+        if (i >= 0) d.contributions[i] = row; else d.contributions.push(row);
+      }
+      log(d, 'payment.manual', { member: a.memberId, month: a.month, amount, method: a.method, total });
+    }),
     decideMember: (id, dec) => tx(d => {
       assertCan(user.role, 'member.decide');
       const c = open(d); const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member');
