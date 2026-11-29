@@ -29,7 +29,7 @@ export default function Reports() {
         <div className="stats"><Stat a="Eligible" b={p.eligible} /><Stat a="Scheduled" b={p.scheduled} /><Stat a="Remaining months" b={p.remainingMonths} /></div>
         <Title>{fmtMonth(ms.month)} · resets every month</Title>
         <div className="stats"><Stat a="Scheduled amount" b={peso(ms.scheduledAmount)} /><Stat a="Released" b={peso(ms.releasedAmount)} /><Stat a="Collected" b={peso(ms.collectedAmount)} /></div>
-        <small className="muted" style={{ display: 'block', textAlign: 'center', margin: '4px 0 10px' }}>{peso(c.contribution)} per member · cycle grand total {peso(p.scheduledAmount)}</small>
+        <small className="muted" style={{ display: 'block', textAlign: 'center', margin: '4px 0 10px' }}>{peso(c.contribution)} per member</small>
         {staff && <><Title>Recent Activities</Title><Card className="activities">{snap.audit.slice(0, 6).map(a => (
           <div className="activity" key={a.id}><span>{a.action.startsWith('payout') ? <Gift /> : <CheckCircle />}</span><div><b>{a.action.replace(/[._]/g, ' ')}</b><small>{a.userName ?? 'User'} • {fmtDate(a.at.slice(0, 10))}</small></div></div>))}
           {snap.audit.length === 0 && <p className="muted">No activity yet.</p>}</Card></>}

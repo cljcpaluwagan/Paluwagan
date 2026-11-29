@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
-import { addMonths, fmtDate, monthOf, peso } from '../lib/dates';
-import { canSubmitForReview, progress, reconciliation } from '../lib/engine';
+import { addMonths, fmtDate, fmtMonth, monthOf, peso } from '../lib/dates';
+import { canSubmitForReview, monthStats, progress, reconciliation } from '../lib/engine';
 import { can } from '../lib/permissions';
 import { Btn, Field, NumInput, Note, Stat, Title } from '../components/ui';
 import type { CycleStatus } from '../types';
@@ -18,6 +18,7 @@ export default function CycleScreen() {
   const c = snap.cycle; const admin = can(user.role, 'cycle.close'), cashier = can(user.role, 'cycle.submitReview');
   const p = c ? progress(c, snap.eligible, snap.slots, snap.payouts) : null;
   const rec = c ? reconciliation(c, snap.eligible, snap.payouts, snap.contributions) : null;
+  const ms = c ? monthStats(c, snap.eligible, snap.slots, snap.payouts, snap.contributions, monthOf(today)) : null;   // this month only: everything collected is released to that month's recipients, nothing is kept
   const gate = c ? canSubmitForReview(c, snap.eligible, snap.slots, snap.payouts) : null;
   const pending = snap.members.filter(m => m.pendingDecision);
   const canStart = admin && (!c || c.status === 'CLOSED');
@@ -30,7 +31,9 @@ export default function CycleScreen() {
         <Card className="cyc-head"><div className="between"><b>{c.name}</b><Pill tone={c.status === 'CLOSED' ? 'blue' : c.status === 'FOR_ADMIN_REVIEW' ? 'orange' : 'green'}>{LABEL[c.status]}</Pill></div>
           <div className="progress"><i style={{ width: p.pct + '%' }} /></div><small>{p.paid} of {p.eligible} members actually paid out · {p.pct}%</small></Card>
         <div className="stats"><Stat a="Eligible" b={p.eligible} /><Stat a="Scheduled" b={p.scheduled} /><Stat a="Paid" b={p.paid} /></div>
-        <div className="stats"><Stat a="Awaiting" b={p.awaiting} /><Stat a="Scheduled ₱" b={peso(p.scheduledAmount)} /><Stat a="Released ₱" b={peso(p.releasedAmount)} /></div>
+        {ms && <><Title>{fmtMonth(ms.month)} · resets every month</Title>
+          <div className="stats"><Stat a="Scheduled ₱" b={peso(ms.scheduledAmount)} /><Stat a="Released ₱" b={peso(ms.releasedAmount)} /><Stat a="Collected ₱" b={peso(ms.collectedAmount)} /></div></>}
+        <div className="stats"><Stat a="Awaiting" b={p.awaiting} /></div>
         <small className="muted">Remaining payout months: {p.remainingMonths}{p.extended ? ` · extended to ${p.months} months` : ''}</small>
         {c.status === 'AWAITING_COMPLETION' && <Note tone="warn">All scheduled dates have passed but {p.awaiting} member(s) are still awaiting payout. The cycle stays open.</Note>}
       </>}
@@ -44,7 +47,7 @@ export default function CycleScreen() {
         {admin ? <Btn disabled={!c.scheduleFinal} onClick={() => run(r => r.activateCycle(c.id), 'Cycle activated')}>Authorize & activate cycle</Btn> : cashier && <Btn onClick={() => go('payoutSettings')}>Configure schedule</Btn>}</Card>}
 
       {c && rec && (c.status === 'ACTIVE' || c.status === 'AWAITING_COMPLETION') && cashier && <Card><b>Final reconciliation</b>
-        <p className="muted">Collected {peso(rec.totalCollected)} · Released {peso(rec.totalReleased)}</p>
+        {ms && <p className="muted">{fmtMonth(ms.month)}: collected {peso(ms.collectedAmount)} · released {peso(ms.releasedAmount)}</p>}
         {gate && !gate.ok && gate.reasons.map(r => <Note key={r} tone="warn">{r}</Note>)}
         <Field label="Reconciliation note"><input value={note} onChange={e => setNote(e.target.value)} placeholder="Optional summary for the Admin" /></Field>
         <Btn disabled={!gate?.ok} onClick={() => run(r => r.submitForReview(c.id, note), 'Submitted for Admin review')}>Submit for Admin review</Btn></Card>}
