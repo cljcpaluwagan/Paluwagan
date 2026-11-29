@@ -207,3 +207,20 @@ small.pre{white-space:pre-wrap;display:block;margin:6px 0;font-size:13px}
 /* members: row buttons, manual-approval hint */
 .mrow-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.archive-btn.danger{color:#e5283a;border-color:rgba(229,40,58,.5)}
 .card.note-steps{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px 14px}.card.note-steps small{line-height:1.6}
+
+/* =====================  iPhone / iOS  ===================== */
+/* The page now draws under the notch and the home bar (viewport-fit=cover), so keep content inside the safe area. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;background:#020a1f}
+.app{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.screen{-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+.header,.bottom,.setting-row,.tiles .card,.btn,.archive-btn,.msg-row,.roles div{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.btn,.archive-btn,button,select,input,textarea{-webkit-appearance:none;appearance:none;touch-action:manipulation}
+select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:28px!important}
+.chk input{-webkit-appearance:checkbox;appearance:auto;width:20px;height:20px}
+/* iOS zooms the whole page when a text box is smaller than 16px: keep every field at 16px on iPhone */
+@supports (-webkit-touch-callout:none){input,select,textarea,.fld input,.fld select,.fld textarea,.login-form input{font-size:16px!important}}
+@media (max-width:520px){.phone{height:calc(100dvh - env(safe-area-inset-top));height:calc(100svh - env(safe-area-inset-top))}.bottom{left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right))}}
+.update-banner{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
+.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+.btn-row .btn,.fld+.btn{min-height:44px}

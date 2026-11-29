@@ -7,5 +7,8 @@ export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || '';
 export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 /** Members log in with their MOBILE NUMBER. Supabase still needs an email, so the app builds a private one from the number (never shown, never mailed). Use a domain you own. */
 export const LOGIN_DOMAIN: string = import.meta.env.VITE_LOGIN_DOMAIN || 'paluwagan.app';
+/** Where members download the app. Leave empty to use the latest GitHub Release for Android. IOS_URL = your TestFlight / App Store link. */
+export const DOWNLOAD_URL: string = import.meta.env.VITE_DOWNLOAD_URL || '';
+export const IOS_URL: string = import.meta.env.VITE_IOS_URL || '';
 export const IDLE_MINUTES = 10;   // automatic sign-out when nobody touches the app
 export const DEMO_MODE = !SUPABASE_URL || !SUPABASE_ANON_KEY;                // no Supabase keys -> offline demo data

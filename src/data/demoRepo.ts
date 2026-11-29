@@ -7,7 +7,7 @@ import { checkAccount, checkQrPayload, normalizeNumber } from '../lib/qrph';
 import { addMonths, monthOf, payoutDate, todayISO } from '../lib/dates';
 import { deriveStatus, generateSchedule, payoutAmount, progress, uid, validateSchedule } from '../lib/engine';
 
-interface DB { msgs?: Message[]; reminders?: Reminder[]; payAccount?: PayAccount | null; pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; links?: Record<string, string | null>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
+interface DB { resets?: { id: string; userId: string; name: string; phone?: string; requestedAt: string; status: 'PENDING' | 'DONE' }[]; msgCashier?: boolean; msgs?: Message[]; reminders?: Reminder[]; payAccount?: PayAccount | null; pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; links?: Record<string, string | null>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
 const KEY = 'paluwagan-demo-v2';   // v2 = real group data (testing); the old sample data is left alone
 export const DEMO_USERS: User[] = [
   { id: 'u-admin', name: 'Admin', role: 'ADMIN', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', approved: true, email: 'cashier@demo' },   // staff are not linked to a member yet: link them in Users & Roles
@@ -48,11 +48,17 @@ const write = (d: DB) => { try { localStorage.setItem(KEY, JSON.stringify(d)); }
 export function demoRegister(a: { name: string; phone?: string; email: string }) {
   const d = read(); (d.regs ||= []).push({ id: uid(), userId: uid(), name: a.name, phone: a.phone, email: a.email, status: 'PENDING', createdAt: new Date().toISOString() }); write(d);
 }
+/** Demo: the person on the login screen asks the Admin for a temporary password (the demo has no real passwords, so this only fills the Admin's list). */
+export function demoRequestReset(userId: string) {
+  const d = read(); const u = getDemoUser(userId); if (!u) return;
+  if (!(d.resets ||= []).some(r => r.userId === userId && r.status === 'PENDING')) d.resets.push({ id: uid(), userId, name: u.name, phone: u.phone, requestedAt: new Date().toISOString(), status: 'PENDING' });
+  write(d);
+}
 /** Demo user with any edits (name, phone, role) applied. */
 export function getDemoUser(id: string): User | null {
   const base = DEMO_USERS.find(u => u.id === id); if (!base) return null; const d = read();
   const link = d.links && id in d.links ? d.links[id] : base.memberId;
-  return { ...base, ...(d.prof?.[id] ?? {}), role: d.roles?.[id] ?? base.role, memberId: link ?? undefined };
+  return { ...base, mustChange: false, ...(d.prof?.[id] ?? {}), role: d.roles?.[id] ?? base.role, memberId: link ?? undefined };
 }
 export const resetDemo = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
 
@@ -65,6 +71,14 @@ export function makeDemoRepo(user: User): Repo {
     const p = progress(c, d.cm[c.id] || [], slots, d.payouts.filter(x => x.cycleId === c.id));
     c.status = deriveStatus(c, slots, p.awaiting, todayISO());
   };
+  const roleOf = (d: DB, id: string): Role | undefined => d.roles?.[id] ?? DEMO_USERS.find(u => u.id === id)?.role;
+  /** Someone who stops being staff becomes an ordinary member; if they had no member record, one is made so they keep access. */
+  const demote = (d: DB, id: string) => {
+    const u = getDemoUser(id); if (!u) return;
+    if (!u.memberId) { const mid = uid(); d.members.push({ id: mid, name: u.name, archived: false, pendingDecision: !!open(d) }); (d.links ||= {})[id] = mid; }
+    (d.roles ||= {})[id] = 'MEMBER';
+  };
+  const tell = (d: DB, to: string, text: string) => { if (to !== user.id) (d.msgs ||= []).unshift({ id: uid(), fromId: user.id, fromName: user.name, toId: to, toName: getDemoUser(to)?.name ?? 'Member', text, sentAt: new Date().toISOString() }); };
   const tx = async (fn: (d: DB) => void) => { const d = read(); fn(d); write(d); };
 
   return {
@@ -84,6 +98,9 @@ export function makeDemoRepo(user: User): Repo {
         payInfo: d.payInfo ?? null, payAccount: d.payAccount ?? null,
         messages: (d.msgs ?? []).filter(x => x.fromId === user.id || x.toId === user.id || (x.toId === null && user.role === 'ADMIN')),
         reminders: (d.reminders ?? []).filter(x => user.role !== 'MEMBER' || x.memberId === null || x.memberId === user.memberId),
+        msgCashier: !!d.msgCashier,
+        resetRequests: user.role === 'ADMIN' ? (d.resets ?? []).filter(r => r.status === 'PENDING').map(r => ({ id: r.id, userId: r.userId, name: r.name, phone: r.phone, requestedAt: r.requestedAt })) : [],
+        directory: DEMO_USERS.map(u => getDemoUser(u.id)!).filter(u => u.role !== 'MEMBER' || (user.role !== 'MEMBER' && u.memberId)).map(u => ({ id: u.id, name: u.name, role: u.role })),
       } as Snapshot;
     },
     addMember: n => tx(d => {
@@ -236,9 +253,10 @@ export function makeDemoRepo(user: User): Repo {
     }),
     sendMessage: a => tx(d => {
       const text = a.text.trim().slice(0, 400); if (text.length < 1) throw new Error('Write your message first.');
-      const toId = user.role === 'MEMBER' ? null : a.toId;   // a member can only write to the Admin
-      if (user.role !== 'MEMBER' && !toId) throw new Error('Choose who to reply to.');
-      (d.msgs ||= []).unshift({ id: uid(), fromId: user.id, fromName: user.name, toId, toName: toId ? (a.toName || 'Member') : 'Admin', text, sentAt: new Date().toISOString() });
+      let toId = a.toId;
+      if (user.role === 'MEMBER') { if (toId && !(d.msgCashier && roleOf(d, toId) === 'CASHIER')) toId = null; }   // a member writes to the Admin (or the Cashier when the Admin allowed it)
+      else if (!toId && user.role === 'ADMIN') throw new Error('Choose who to write to.');
+      (d.msgs ||= []).unshift({ id: uid(), fromId: user.id, fromName: user.name, toId, toName: toId ? (a.toName || getDemoUser(toId)?.name || 'Member') : 'Admin', text, sentAt: new Date().toISOString() });
     }),
     setPayInfo: t => tx(d => { assertCan(user.role, 'contribution.confirm'); d.payInfo = t.slice(0, 600); log(d, 'settings.pay_info', {}); }),
     setPayAccount: a => tx(d => {
@@ -256,8 +274,32 @@ export function makeDemoRepo(user: User): Repo {
       const cur = d.roles?.[id] ?? DEMO_USERS.find(u => u.id === id)?.role; if (!cur) throw new Error('Unknown user');
       const admins = DEMO_USERS.filter(u => (d.roles?.[u.id] ?? u.role) === 'ADMIN').length;
       if (cur === 'ADMIN' && role !== 'ADMIN' && admins <= 1) throw new Error('There must be at least one Admin');
-      (d.roles ||= {})[id] = role; log(d, 'role.change', { id, from: cur, to: role });
+      if (role === 'MEMBER') demote(d, id); else (d.roles ||= {})[id] = role;
+      tell(d, id, `Your role is now ${role[0] + role.slice(1).toLowerCase()}.`); log(d, 'role.change', { id, from: cur, to: role });
     }),
+    setTempPassword: async id => {
+      assertCan(user.role, 'users.manage'); if (id === user.id) throw new Error('For your own account use Change password in My Profile.');
+      const d = read(); if (!getDemoUser(id)) throw new Error('Unknown user');
+      (d.resets ?? []).forEach(r => { if (r.userId === id) r.status = 'DONE'; }); log(d, 'password.temp', { id }); write(d);
+      const A = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', N = '23456789', pick = (s: string) => s[Math.floor(Math.random() * s.length)];
+      return Array.from({ length: 6 }, () => pick(A)).join('') + pick(N) + pick(N);
+    },
+    listCandidates: async () => { assertCan(user.role, 'staff.handover'); return DEMO_USERS.map(u => getDemoUser(u.id)!).filter(u => u.role === 'MEMBER' && u.memberId && u.id !== user.id).map((u): Profile => ({ id: u.id, name: u.name, role: 'MEMBER', memberId: u.memberId })); },
+    appointStaff: (id, role, stepDown) => tx(d => {
+      assertCan(user.role, 'staff.handover'); const t = getDemoUser(id);
+      if (!t || !t.memberId) throw new Error('Choose a member who has an account'); if (id === user.id) throw new Error('Choose someone else');
+      if (t.role !== 'MEMBER') throw new Error(`${t.name} is already ${t.role}`);
+      if (user.role === 'CASHIER' && role !== 'CASHIER') throw new Error('Only an Admin can appoint an Admin');
+      if (role === 'CASHIER') { DEMO_USERS.filter(u => u.id !== id && roleOf(d, u.id) === 'CASHIER').forEach(u => { demote(d, u.id); tell(d, u.id, 'You are no longer the Cashier. You are now an ordinary member. Thank you for your service.'); }); }
+      (d.roles ||= {})[id] = role; tell(d, id, role === 'CASHIER' ? 'You are now the Cashier of this Paluwagan.' : 'You are now an Admin of this Paluwagan.');
+      DEMO_USERS.filter(u => roleOf(d, u.id) === (role === 'CASHIER' ? 'ADMIN' : 'CASHIER')).forEach(u => tell(d, u.id, `${t.name} is now ${role === 'CASHIER' ? 'the Cashier' : 'an Admin'} (appointed by ${user.name}).`));
+      if (user.role === 'CASHIER' || stepDown) {
+        if (user.role === 'ADMIN' && DEMO_USERS.filter(u => roleOf(d, u.id) === 'ADMIN').length < 2) throw new Error('There must be at least one Admin');
+        demote(d, user.id);
+      }
+      log(d, 'role.appoint', { id, role, by: user.id });
+    }),
+    setMsgCashier: on => tx(d => { assertCan(user.role, 'settings.general'); d.msgCashier = on; log(d, 'settings.msg_cashier', { on }); }),
     linkMember: (id, memberId) => tx(d => {
       assertCan(user.role, 'users.manage'); if (!DEMO_USERS.some(u => u.id === id)) throw new Error('Unknown user');
       if (memberId && !d.members.some(x => x.id === memberId && !x.archived)) throw new Error('Member not found');

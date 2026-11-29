@@ -8,7 +8,10 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test scripts/engine.test.ts scripts/validate.test.ts scripts/receipt.test.ts scripts/qrph.test.ts"
+    "test": "node --experimental-strip-types --test scripts/engine.test.ts scripts/validate.test.ts scripts/receipt.test.ts scripts/qrph.test.ts",
+    "ios:add": "cap add ios",
+    "ios:sync": "vite build && node scripts/copy-ocr-assets.mjs && cap sync ios",
+    "ios:open": "cap open ios"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
@@ -16,6 +19,7 @@
     "@capacitor/browser": "^6.0.5",
     "@capacitor/core": "^6.2.0",
     "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/ios": "^6.2.0",
     "@capacitor/share": "^6.0.4",
     "@capgo/capacitor-updater": "^6.0.0",
     "@supabase/supabase-js": "^2.45.4",

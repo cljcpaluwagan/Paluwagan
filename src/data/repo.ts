@@ -31,6 +31,10 @@ export interface Repo {
   listUsers(): Promise<Profile[]>;                      // Admin
   setRole(userId: string, role: Role): Promise<void>;   // Admin
   linkMember(userId: string, memberId: string | null): Promise<void>;   // Admin: connect a Cashier/Admin account to its own member record
+  setTempPassword(userId: string): Promise<string>;   // Admin: returns the temporary password (shown once)
+  listCandidates(): Promise<Profile[]>;               // Admin / Cashier: members with an account who can be appointed
+  appointStaff(userId: string, role: 'CASHIER' | 'ADMIN', stepDown: boolean): Promise<void>;   // Cashier always steps down; Admin may
+  setMsgCashier(on: boolean): Promise<void>;          // Admin: let members write to the Cashier too
   approveRegistration(regId: string, memberId?: string): Promise<void>;
   rejectRegistration(regId: string, reason: string): Promise<void>;
   /** undefined = leave as is, null = reset to default */

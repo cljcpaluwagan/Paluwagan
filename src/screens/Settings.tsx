@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { applyTheme, getTheme, Theme } from '../lib/theme';
-import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, RotateCcw, Archive } from 'lucide-react';
+import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, RotateCcw, Archive, ArrowRightLeft, Share2 } from 'lucide-react';
 import { Phone, Card } from '../components/Phone';
 import logo from '../assets/logo.png';
 import { useApp, Screen } from '../state/AppContext';
@@ -9,6 +9,7 @@ import { APP_VERSION, DEMO_MODE, DEVELOPER_CREDIT } from '../config';
 import { resetDemo } from '../data/demoRepo';
 import { checkForUpdate, openUrl } from '../lib/updateCheck';
 import { applyLiveUpdate } from '../lib/liveUpdate';
+import { inviteMessage, shareText } from '../lib/share';
 
 export default function Settings() {
   const { user, snap, go, logout, run, notify, brand } = useApp();
@@ -20,11 +21,14 @@ export default function Settings() {
     try { const v = await applyLiveUpdate(true); if (v) return notify(`Updating to v${v}…`); } catch (e: any) { return notify('Update failed: ' + (e.message || 'try again')); }
     const u = await checkForUpdate();
     if (!u) return notify(`You're up to date (v${APP_VERSION}).`);
-    if (window.confirm(`Version ${u.version} needs a quick reinstall. Download now?`)) openUrl(u.url);
+    if (window.confirm(`Version ${u.version} needs a quick reinstall. Open the download page now?`)) openUrl(u.url);
   };
+  const invite = async () => { const r = await shareText('Paluwagan app', await inviteMessage({ groupTitle: snap.title })); if (r === 'copied') notify('Invitation copied. Paste it in WhatsApp, Messenger or SMS.'); };
   const rows: [typeof Users, string, () => void, boolean][] = [
     [UserRound, 'My Profile', () => go('profile'), true],
     [ShieldCheck, 'Users & Roles', () => go('users'), can(user.role, 'users.manage')],
+    [ArrowRightLeft, 'Turn over / Appoint Cashier or Admin', () => go('handover'), can(user.role, 'staff.handover')],
+    [Share2, 'Send app download link', invite, staff],
     [Building2, 'Group Information', editTitle, can(user.role, 'settings.general')],            // Admin only
     [ImageIcon, 'Logo & Background', () => go('branding'), can(user.role, 'settings.general')],      // Admin only
     [CalendarCog, 'Payout Settings', () => go('payoutSettings'), staff],                           // Cashier full access, Admin read

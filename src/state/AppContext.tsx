@@ -7,7 +7,7 @@ import { currentUser, makeSupabaseRepo, signOut } from '../data/supabaseRepo';
 import { todayISO } from '../lib/dates';
 import { Capacitor } from '@capacitor/core';
 
-export type Screen = 'login' | 'register' | 'pending' | 'home' | 'payments' | 'collection' | 'schedule' | 'reports' | 'messages' | 'settings' | 'payoutSettings' | 'cycle' | 'members' | 'branding' | 'profile' | 'users' | 'payproof' | 'approvals' | 'archive';
+export type Screen = 'login' | 'register' | 'pending' | 'home' | 'payments' | 'collection' | 'schedule' | 'reports' | 'messages' | 'settings' | 'payoutSettings' | 'cycle' | 'members' | 'branding' | 'profile' | 'users' | 'payproof' | 'approvals' | 'archive' | 'handover';
 interface Ctx {
   brand: { logo: string | null; bg: string | null };
   user: User | null; snap: Snapshot | null; screen: Screen; today: string; busy: boolean; toast: string;
@@ -18,7 +18,7 @@ interface Ctx {
   notify(m: string): void; reload(): Promise<void>; nameOf(id: string): string;
 }
 const NAVKEY = 'paluwagan-nav';
-const ALL: Screen[] = ['home', 'payments', 'collection', 'schedule', 'reports', 'messages', 'settings', 'payoutSettings', 'cycle', 'members', 'branding', 'profile', 'users', 'payproof', 'approvals', 'archive'];
+const ALL: Screen[] = ['home', 'payments', 'collection', 'schedule', 'reports', 'messages', 'settings', 'payoutSettings', 'cycle', 'members', 'branding', 'profile', 'users', 'payproof', 'approvals', 'archive', 'handover'];
 /** The screens the person had open last time, so the app comes back where they left off (never login / register / pending). */
 const readNav = (): Screen[] => { try { const a = JSON.parse(localStorage.getItem(NAVKEY) || '[]'); return Array.isArray(a) ? a.filter((x: Screen) => ALL.includes(x)).slice(-30) : []; } catch { return []; } };
 const BKEY = 'paluwagan-branding';
@@ -69,7 +69,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const u = DEMO_MODE ? getDemoUser(user.id) : await currentUser();
       if (!u) return null;
       setUser(u);
-      if (u.approved && !user.approved) { repo.current = DEMO_MODE ? makeDemoRepo(u) : makeSupabaseRepo(u); setStack(['home']); await reload(); }
+      if ((u.approved && !user.approved) || u.role !== user.role) { repo.current = DEMO_MODE ? makeDemoRepo(u) : makeSupabaseRepo(u); setStack(['home']); await reload(); }   // approved, or the role changed (turn over): start again at Home with the new role
       return u;
     } catch { return null; }
   }, [user, reload]);
@@ -86,10 +86,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch { /* not signed in */ }
     })();
   }, [login]);
+  /** Someone else may have changed this account (Admin gave a new role, or a temporary password). Pick that up without a new login. */
+  const syncUser = useCallback(async () => {
+    const cur = userRef.current; if (DEMO_MODE || !cur || !cur.approved) return;
+    try {
+      const u = await currentUser(); if (u.id !== cur.id) return;
+      if (u.role !== cur.role || u.memberId !== cur.memberId || !!u.mustChange !== !!cur.mustChange) {
+        setUser(u);
+        if (u.role !== cur.role) { repo.current = makeSupabaseRepo(u); setStack(['home']); notify(`Your role is now ${u.role[0] + u.role.slice(1).toLowerCase()}.`); await reload(); }
+      }
+    } catch { /* offline: next time */ }
+  }, [reload, notify]);
   useEffect(() => { // keep dates/status fresh
-    const t = window.setInterval(reload, 60000); const v = () => { if (!document.hidden) reload(); };
+    const t = window.setInterval(() => { reload(); syncUser(); }, 60000); const v = () => { if (!document.hidden) { reload(); syncUser(); } };
     document.addEventListener('visibilitychange', v); return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', v); };
-  }, [reload]);
+  }, [reload, syncUser]);
   useEffect(() => { // automatic sign-out after IDLE_MINUTES without a touch, also after the app sat in the background
     if (!user) return;
     const limit = IDLE_MINUTES * 60000;

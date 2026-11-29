@@ -3,13 +3,15 @@ export type CycleStatus = 'DRAFT' | 'ACTIVE' | 'AWAITING_COMPLETION' | 'FOR_ADMI
 /** Stored status is SCHEDULED or RELEASED. READY_FOR_RELEASE is derived from the date (see engine.slotStatus). */
 export type SlotStatus = 'SCHEDULED' | 'READY_FOR_RELEASE' | 'RELEASED';
 
-export interface User { id: string; name: string; role: Role; memberId?: string; phone?: string; email?: string; approved: boolean }   // approved = staff, or a member linked by Admin/Cashier
+export interface User { id: string; name: string; role: Role; memberId?: string; phone?: string; email?: string; approved: boolean; mustChange?: boolean }   // mustChange = signed in with a temporary password; approved = staff, or a member linked by Admin/Cashier
 export interface Registration { id: string; userId: string; name: string; phone?: string; email?: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; createdAt: string }
 export interface PaymentSubmission { id: string; cycleId: string; memberId: string; month: string; method: string; amount: number; reference: string; paidAt?: string; proofPath?: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; submittedAt: string; decidedAt?: string; rejectReason?: string }
 export interface FeedItem { id: string; memberId: string; memberName: string; month: string; method: string; amount: number; status: 'PENDING' | 'APPROVED' | 'REJECTED'; submittedAt: string }
 export interface PayAccount { method: string; name: string; number: string; qr?: string | null; updatedAt?: string; updatedBy?: string }   // qr = the TEXT inside the cashier's QR (never a picture)
 export interface Reminder { id: string; memberId: string | null; month: string; text: string; sentAt: string }   // memberId null = sent to everyone
 export interface Message { id: string; fromId: string; fromName: string; toId: string | null; toName: string; text: string; sentAt: string }   // toId null = the Admin. Members can only write to the Admin.
+export interface ResetRequest { id: string; userId: string; name: string; phone?: string; requestedAt: string }
+export interface DirEntry { id: string; name: string; role: Role }   // who is Admin / Cashier (and, for staff, the members with an account)
 export interface Profile { id: string; name: string; phone?: string; email?: string; role: Role; memberId?: string }
 export interface Member { id: string; name: string; archived: boolean; pendingDecision: boolean; linked?: boolean }
 export interface Cycle {
@@ -54,6 +56,9 @@ export interface Snapshot {
   payAccount?: PayAccount | null;  // the group's GCash / Maya / bank account
   messages?: Message[];              // direct messages the signed-in user sent or received (Admin also gets everything members sent to the Admin)
   reminders?: Reminder[];            // payment reminders: staff see all, a member sees theirs + the general ones
+  resetRequests?: ResetRequest[];  // Admin only: members waiting for a temporary password
+  directory?: DirEntry[];          // Admin / Cashier names (members see only these); staff also see members with an account
+  msgCashier?: boolean;            // Admin switch: members may also write to the Cashier
   registrations: Registration[];   // pending sign-ups (staff only)
   logo?: string | null;        // uploaded group logo (data URL)
   background?: string | null;  // uploaded app background (data URL)

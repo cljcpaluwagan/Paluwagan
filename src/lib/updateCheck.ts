@@ -1,4 +1,5 @@
-import { APP_BUILD, GITHUB_REPO, NATIVE_HASH } from '../config';
+import { Capacitor } from '@capacitor/core';
+import { APP_BUILD, GITHUB_REPO, IOS_URL, NATIVE_HASH } from '../config';
 export interface UpdateInfo { build: number; version: string; url: string; notes: string }
 export interface Release { build: number; version: string; apkUrl: string; zipUrl?: string; nativeHash?: string; notes: string }
 
@@ -26,6 +27,7 @@ export const needsNative = (r: Release) => !r.zipUrl || !r.nativeHash || !NATIVE
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
   const r = await latestRelease();
   if (!r || r.build <= APP_BUILD || !needsNative(r)) return null;
+  if (Capacitor.getPlatform() === 'ios') return IOS_URL ? { build: r.build, version: r.version, url: IOS_URL, notes: r.notes } : null;   // an iPhone cannot install the Android APK: send it to TestFlight / the App Store
   return { build: r.build, version: r.version, url: r.apkUrl, notes: r.notes };
 }
 export async function openUrl(url: string) {

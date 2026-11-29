@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, FileText, Mail, ScanLine, ClipboardCheck, Gift, Users, ClipboardList, Wallet } from 'lucide-react';
+import { CalendarDays, FileText, Mail, ScanLine, ClipboardCheck, Gift, Users, ClipboardList, Wallet, KeyRound } from 'lucide-react';
 import PendingFeed from '../components/PendingFeed';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp, Screen } from '../state/AppContext';
@@ -34,6 +34,7 @@ export default function Home() {
       </Card>
       <div className="tiles">{tiles.map(([I, t, to]) => <Card key={t} onClick={() => go(to)}><I /><b>{t}</b></Card>)}</div>
       {user.role === 'CASHIER' && <Card className="next-payout" onClick={() => go('approvals')}><ClipboardCheck /><div><b>Payment approvals</b><strong>{waitingCount} waiting</strong></div></Card>}
+      {user.role === 'ADMIN' && (snap.resetRequests?.length ?? 0) > 0 && <Card className="next-payout" onClick={() => go('users')}><KeyRound /><div><b>Password reset requests</b><strong>{snap.resetRequests!.length} waiting</strong></div><Pill tone="orange">Give password</Pill></Card>}
       <PendingFeed />
       {isMember
         ? <Card className="next-payout" onClick={() => go('schedule')}><Gift /><div><b>Next Payout</b><strong>{slot ? fmtDate(slot.date) : 'Not scheduled'}</strong></div>{st && <Pill tone={st.tone}>{st.short}</Pill>}</Card>
