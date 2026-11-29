@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { shownEmail } from '../lib/login';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { Btn, Field, Title } from '../components/ui';
@@ -26,7 +27,7 @@ export default function Profile() {
     <Phone title="My Profile" active={3} back right="settings">
       <Card className="form">
         <div className="between"><b>{user.name}</b><Pill tone="blue">{user.role[0] + user.role.slice(1).toLowerCase()}</Pill></div>
-        <small className="muted">{user.email ?? '—'}</small>
+        <small className="muted">{shownEmail(user.email) ?? user.phone ?? '—'}</small>
         <Field label="Full name"><input value={name} maxLength={80} onChange={e => setName(e.target.value)} /></Field>
         <Field label="Mobile number"><input value={phone} inputMode="tel" maxLength={20} onChange={e => setPhone(e.target.value)} /></Field>
         <Btn onClick={save}>Save profile</Btn>

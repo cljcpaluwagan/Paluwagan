@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { applyTheme, getTheme, Theme } from '../lib/theme';
-import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, RotateCcw } from 'lucide-react';
+import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, RotateCcw, Archive } from 'lucide-react';
 import { Phone, Card } from '../components/Phone';
 import logo from '../assets/logo.png';
 import { useApp, Screen } from '../state/AppContext';
@@ -30,6 +30,7 @@ export default function Settings() {
     [CalendarCog, 'Payout Settings', () => go('payoutSettings'), staff],                           // Cashier full access, Admin read
     [ClipboardList, 'Cycle Management', () => go('cycle'), staff],
     [Users, 'Members', () => go('members'), staff],
+    [Archive, 'Archive Members', () => go('archive'), staff],
     [CalendarCog, 'My Payout Schedule', () => go('schedule'), !staff],
     [Bell, 'Notification Settings', () => notify(`Reminders are set per cycle in Payout Settings.`), true],
     [Smartphone, `App Version v${APP_VERSION} · Check for updates`, update, true],

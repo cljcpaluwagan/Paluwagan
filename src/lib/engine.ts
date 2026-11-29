@@ -57,7 +57,30 @@ export function validateSchedule(slots: Slot[], eligible: string[], perMonth: nu
   return { errors, warnings };
 }
 
-export const potPerRecipient = (c: Pick<Cycle, 'contribution'>, eligibleCount: number) => c.contribution * eligibleCount;
+/** Everyone pays `contribution` (e.g. 1000) once a month, so ONE month's pot = contribution x members (24 x 1000 = 24,000).
+ *  That pot is shared by that month's recipients (2 a month -> 12,000 each). It is NOT paid again to every recipient. */
+export const monthlyPot = (c: Pick<Cycle, 'contribution'>, eligibleCount: number) => c.contribution * eligibleCount;
+
+/** What one recipient is paid: the month's pot split between that month's recipients. The last one released in the month gets the remainder, so the month always adds up exactly. */
+export function payoutAmount(cycle: Pick<Cycle, 'contribution'>, eligibleCount: number, slot: Slot, slots: Slot[], payouts: Payout[]): number {
+  const pot = monthlyPot(cycle, eligibleCount);
+  const mine = slots.filter(s => s.cycleId === slot.cycleId && s.month === slot.month);
+  const open = mine.filter(s => s.status !== 'RELEASED' && s.id !== slot.id).length;
+  const released = payouts.filter(p => p.cycleId === slot.cycleId && p.scheduledMonth === slot.month).reduce((a, p) => a + p.amount, 0);
+  return open === 0 ? Math.max(0, pot - released) : Math.floor(pot / Math.max(1, mine.length));
+}
+
+export interface MonthStats { month: string; scheduledAmount: number; releasedAmount: number; collectedAmount: number; recipients: number; released: number }
+/** The numbers for ONE month only - they start again from zero every month. */
+export function monthStats(cycle: Cycle, eligible: string[], slots: Slot[], payouts: Payout[], contributions: Contribution[], month: string): MonthStats {
+  const inMonth = slots.filter(s => s.cycleId === cycle.id && s.month === month);
+  return {
+    month, recipients: inMonth.length, released: inMonth.filter(s => s.status === 'RELEASED').length,
+    scheduledAmount: inMonth.length ? monthlyPot(cycle, eligible.length) : 0,
+    releasedAmount: payouts.filter(p => p.cycleId === cycle.id && p.scheduledMonth === month).reduce((a, p) => a + p.amount, 0),
+    collectedAmount: contributions.filter(c => c.cycleId === cycle.id && c.month === month && c.status === 'PAID').reduce((a, c) => a + c.amount, 0),
+  };
+}
 
 export interface Progress {
   eligible: number; scheduled: number; paid: number; awaiting: number;
@@ -67,12 +90,12 @@ export interface Progress {
 export function progress(cycle: Cycle, eligible: string[], slots: Slot[], payouts: Payout[]): Progress {
   const paidSet = new Set(payouts.filter(p => p.cycleId === cycle.id).map(p => p.memberId));
   const paid = eligible.filter(id => paidSet.has(id)).length;
-  const pot = potPerRecipient(cycle, eligible.length);
+  const pot = monthlyPot(cycle, eligible.length);
   const open = slots.filter(s => s.status !== 'RELEASED');
   const months = new Set(slots.map(s => s.month)).size;
   return {
     eligible: eligible.length, scheduled: new Set(slots.map(s => s.memberId)).size, paid, awaiting: eligible.length - paid,
-    scheduledAmount: slots.length * pot, releasedAmount: payouts.reduce((a, p) => a + p.amount, 0),
+    scheduledAmount: months * pot,   // grand total of the cycle = one pot per payout month (24 x 1000 x 12 = 288,000) releasedAmount: payouts.reduce((a, p) => a + p.amount, 0),
     remainingMonths: new Set(open.map(s => s.month)).size,
     pct: eligible.length ? Math.round((paid / eligible.length) * 100) : 0,
     extended: months > TARGET_MONTHS, months,
@@ -90,7 +113,7 @@ export interface Reconciliation { totalCollected: number; totalReleased: number;
 export function reconciliation(cycle: Cycle, eligible: string[], payouts: Payout[], contributions: Contribution[]): Reconciliation {
   const totalCollected = contributions.filter(c => c.cycleId === cycle.id && c.status === 'PAID').reduce((a, c) => a + c.amount, 0);
   const totalReleased = payouts.reduce((a, p) => a + p.amount, 0);
-  return { totalCollected, totalReleased, expectedPot: potPerRecipient(cycle, eligible.length), unreleased: Math.max(0, totalCollected - totalReleased), mismatch: totalCollected !== totalReleased };
+  return { totalCollected, totalReleased, expectedPot: monthlyPot(cycle, eligible.length), unreleased: Math.max(0, totalCollected - totalReleased), mismatch: totalCollected !== totalReleased };
 }
 
 /** Cashier may submit for Admin review only when every eligible member has an actual confirmed payout. */

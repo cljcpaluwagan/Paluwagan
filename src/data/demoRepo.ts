@@ -1,20 +1,20 @@
 // Offline demo: same rules as the SQL functions, stored in localStorage. Used when no Supabase keys are set.
-import type { Contribution, Cycle, Member, Payout, Slot, Snapshot, User, AuditEntry, Registration, Profile, Role, PaymentSubmission, FeedItem, PayAccount } from '../types';
+import type { Message, Reminder, Contribution, Cycle, Member, Payout, Slot, Snapshot, User, AuditEntry, Registration, Profile, Role, PaymentSubmission, FeedItem, PayAccount } from '../types';
 import { blobToDataUrl } from '../lib/image';
 import type { Repo } from './repo';
 import { assertCan } from '../lib/permissions';
 import { checkAccount, checkQrPayload, normalizeNumber } from '../lib/qrph';
 import { addMonths, monthOf, payoutDate, todayISO } from '../lib/dates';
-import { deriveStatus, generateSchedule, progress, uid, validateSchedule } from '../lib/engine';
+import { deriveStatus, generateSchedule, payoutAmount, progress, uid, validateSchedule } from '../lib/engine';
 
-interface DB { payAccount?: PayAccount | null; pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; links?: Record<string, string | null>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
+interface DB { msgs?: Message[]; reminders?: Reminder[]; payAccount?: PayAccount | null; pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; links?: Record<string, string | null>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
 const KEY = 'paluwagan-demo-v2';   // v2 = real group data (testing); the old sample data is left alone
 export const DEMO_USERS: User[] = [
   { id: 'u-admin', name: 'Admin', role: 'ADMIN', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', approved: true, email: 'cashier@demo' },   // staff are not linked to a member yet: link them in Users & Roles
   { id: 'u-maria', name: 'Salyn', role: 'MEMBER', memberId: 'm1', approved: true, email: 'member@demo' },
 ];
 // REAL GROUP (testing). Two recipients per month, in this order, one pair per month: Apr 2026 = Salyn + Lot ... Mar 2027 = Mat Mat / Shai + Flyn Flyn / Faith.
-const LEFT = ['Salyn', 'Elmer', 'Lyn', 'Eleah', 'Gina', 'Jeny Liza', 'Gemma V.', 'Grace Luz', 'Carl', 'Beth M.', 'Carl (2)', 'Mat Mat / Shai'];
+const LEFT = ['Salyn', 'Elmer', 'Lyn', 'Eleah', 'Gina', 'Jeny Liza', 'Gemma V.', 'Grace Luz', 'Carl', 'Beth M.', 'Carl', 'Mat Mat / Shai'];
 const RIGHT = ['Lot', 'Sucmay', 'Dexter', 'Gilbert', 'Junalyn', 'Jane', 'Mary Grace', 'Desiree', 'Zy R.', 'Zyra M.', 'Edgar', 'Flyn Flyn / Faith'];
 const NAMES = LEFT.flatMap((n, i) => [n, RIGHT[i]]);
 const START = '2026-04', LAST_PAID = '2026-10', CONTRIBUTION = 1000;   // payout every LAST day of the month; Apr to Oct fully paid and released, Nov is ongoing
@@ -26,10 +26,23 @@ function seed(): DB {
   const slots = generateSchedule({ cycleId: 'c1', startMonth: START, payoutDay: 31, perMonth: 2 }, ids);
   const contributions: Contribution[] = []; const payouts: Payout[] = [];
   for (let m = START; m <= LAST_PAID; m = addMonths(m, 1)) ids.forEach(id => contributions.push({ id: uid(), cycleId: 'c1', memberId: id, month: m, amount: CONTRIBUTION, status: 'PAID', method: 'GCash', paidOn: m + '-05', confirmedBy: 'u-cashier' }));
-  slots.filter(s => s.month <= LAST_PAID).forEach(s => { s.status = 'RELEASED'; payouts.push({ id: uid(), cycleId: 'c1', slotId: s.id, memberId: s.memberId, scheduledMonth: s.month, scheduledDate: s.date, releasedOn: s.date, amount: CONTRIBUTION * ids.length, cashierId: 'u-cashier' }); });
+  slots.filter(s => s.month <= LAST_PAID).forEach(s => { s.status = 'RELEASED'; payouts.push({ id: uid(), cycleId: 'c1', slotId: s.id, memberId: s.memberId, scheduledMonth: s.month, scheduledDate: s.date, releasedOn: s.date, amount: CONTRIBUTION * ids.length / 2, cashierId: 'u-cashier' }); });   // 24 x 1000 pot shared by 2 recipients
   return { title: 'Paluwagan', members, cycles: [cycle], cm: { c1: ids }, slots, payouts, contributions, audit: [] };
 }
-const read = (): DB => { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch { /* ignore */ } const d = seed(); write(d); return d; };
+/** Older saved demo data paid every recipient the whole pot (24,000 each). Re-split each month's pot between its recipients. */
+function fixAmounts(d: DB): boolean {
+  let changed = false;
+  for (const c of d.cycles) {
+    const n = (d.cm[c.id] || []).length, pot = c.contribution * n;
+    for (const m of new Set(d.slots.filter(s => s.cycleId === c.id).map(s => s.month))) {
+      const slots = d.slots.filter(s => s.cycleId === c.id && s.month === m), ps = d.payouts.filter(p => p.cycleId === c.id && p.scheduledMonth === m);
+      const share = Math.floor(pot / slots.length);
+      ps.forEach((p, i) => { const a = ps.length === slots.length && i === ps.length - 1 ? pot - share * (ps.length - 1) : share; if (p.amount !== a) { p.amount = a; changed = true; } });
+    }
+  }
+  return changed;
+}
+const read = (): DB => { try { const r = localStorage.getItem(KEY); if (r) { const d: DB = JSON.parse(r); if (fixAmounts(d)) write(d); const c2 = d.members.find(m => m.name === 'Carl (2)'); if (c2) { c2.name = 'Carl'; write(d); } return d; } } catch { /* ignore */ } const d = seed(); write(d); return d; };
 const write = (d: DB) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* ignore */ } };
 /** Demo sign-up: creates a PENDING registration, exactly like the real app. */
 export function demoRegister(a: { name: string; phone?: string; email: string }) {
@@ -69,6 +82,8 @@ export function makeDemoRepo(user: User): Repo {
         payments: (d.pays ?? []).filter(x => x.cycleId === id && (user.role !== 'MEMBER' || x.memberId === user.memberId)),
         feed: (d.pays ?? []).filter(x => x.cycleId === id && (x.status === 'PENDING' || x.status === 'APPROVED')).map((x): FeedItem => ({ id: x.id, memberId: x.memberId, memberName: d.members.find(m => m.id === x.memberId)?.name ?? '?', month: x.month, method: x.method, amount: x.amount, status: x.status, submittedAt: x.submittedAt })),
         payInfo: d.payInfo ?? null, payAccount: d.payAccount ?? null,
+        messages: (d.msgs ?? []).filter(x => x.fromId === user.id || x.toId === user.id || (x.toId === null && user.role === 'ADMIN')),
+        reminders: (d.reminders ?? []).filter(x => user.role !== 'MEMBER' || x.memberId === null || x.memberId === user.memberId),
       } as Snapshot;
     },
     addMember: n => tx(d => {
@@ -133,7 +148,7 @@ export function makeDemoRepo(user: User): Repo {
       if (s.date > todayISO()) throw new Error(`Not ready for release until ${s.date}`);
       const unpaid = (d.cm[c.id] || []).filter(m => !d.contributions.some(k => k.cycleId === c.id && k.memberId === m && k.month === s.month && k.status === 'PAID')).length;
       if (unpaid) throw new Error(`Waiting for other members' payment (${unpaid} not paid for ${s.month})`);
-      const amount = c.contribution * (d.cm[c.id] || []).length;
+      const amount = payoutAmount(c, (d.cm[c.id] || []).length, s, d.slots, d.payouts);   // the month's pot shared by that month's recipients
       d.payouts.push({ id: uid(), cycleId: c.id, slotId: s.id, memberId: s.memberId, scheduledMonth: s.month, scheduledDate: s.date, releasedOn: a.releasedOn, amount, cashierId: user.id, ref: a.ref?.trim() || undefined });
       s.status = 'RELEASED'; refresh(d, c); log(d, 'payout.release', { member: s.memberId, amount, ref: a.ref });
     }),
@@ -187,6 +202,17 @@ export function makeDemoRepo(user: User): Repo {
       s.status = 'REJECTED'; s.decidedAt = new Date().toISOString(); s.rejectReason = reason.slice(0, 200); log(d, 'payment.reject', { id });
     }),
     proofUrl: async path => { const d = read(); const u = d.proofs?.[path]; if (!u) throw new Error('No picture saved'); return u; },
+    sendReminder: a => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const text = a.text.trim().slice(0, 400); if (text.length < 5) throw new Error('Write the reminder first.');
+      if (a.memberId && !d.members.some(m => m.id === a.memberId)) throw new Error('Unknown member');
+      (d.reminders ||= []).unshift({ id: uid(), memberId: a.memberId, month: a.month, text, sentAt: new Date().toISOString() }); log(d, 'reminder.send', { member: a.memberId ?? 'everyone', month: a.month });
+    }),
+    sendMessage: a => tx(d => {
+      const text = a.text.trim().slice(0, 400); if (text.length < 1) throw new Error('Write your message first.');
+      const toId = user.role === 'MEMBER' ? null : a.toId;   // a member can only write to the Admin
+      if (user.role !== 'MEMBER' && !toId) throw new Error('Choose who to reply to.');
+      (d.msgs ||= []).unshift({ id: uid(), fromId: user.id, fromName: user.name, toId, toName: toId ? (a.toName || 'Member') : 'Admin', text, sentAt: new Date().toISOString() });
+    }),
     setPayInfo: t => tx(d => { assertCan(user.role, 'contribution.confirm'); d.payInfo = t.slice(0, 600); log(d, 'settings.pay_info', {}); }),
     setPayAccount: a => tx(d => {
       assertCan(user.role, 'contribution.confirm'); const err = checkAccount(a); if (err) throw new Error(err);

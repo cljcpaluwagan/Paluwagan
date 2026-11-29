@@ -21,6 +21,8 @@ export interface Repo {
   proofUrl(path: string): Promise<string>;
   setPayInfo(text: string): Promise<void>;
   setPayAccount(a: { method: string; name: string; number: string; qr?: string | null }): Promise<void>;
+  sendReminder(a: { memberId: string | null; month: string; text: string }): Promise<void>;   // Cashier: one member, or everyone (null)
+  sendMessage(a: { toId: string | null; toName?: string; text: string }): Promise<void>;   // Member: Admin only (toId null). Staff: reply to one person.
   updateMyProfile(a: { name: string; phone?: string }): Promise<void>;
   listUsers(): Promise<Profile[]>;                      // Admin
   setRole(userId: string, role: Role): Promise<void>;   // Admin

@@ -7,6 +7,8 @@ import { clean, validName } from '../lib/validate';
 import { fmtDate, fmtMonth, peso } from '../lib/dates';
 import { payoutStage } from '../lib/engine';
 import { stageText } from '../lib/stage';
+import { shownEmail } from '../lib/login';
+import { PayAccountView } from '../components/PayAccount';
 import type { Member, Registration } from '../types';
 
 type Tab = 'waiting' | 'active' | 'paid' | 'archived';
@@ -15,7 +17,7 @@ function RegCard({ reg, free }: { reg: Registration; free: Member[] }) {
   const { run } = useApp(); const [pick, setPick] = useState('');
   return (
     <Card className="mrow">
-      <div className="mrow-in"><div className="mrow-info"><b>{reg.name}</b><small className="muted">{reg.email ?? '—'}{reg.phone ? ` · ${reg.phone}` : ''}</small></div><Pill tone="orange">New · needs approval</Pill></div>
+      <div className="mrow-in"><div className="mrow-info"><b>{reg.name}</b><small className="muted">{[shownEmail(reg.email), reg.phone].filter(Boolean).join(' · ') || '—'}</small></div><Pill tone="orange">New · needs approval</Pill></div>
       <Field label="Link this account to"><select value={pick} onChange={e => setPick(e.target.value)}><option value="">Create a new member</option>{free.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
       <div className="btn-row"><Btn onClick={() => run(r => r.approveRegistration(reg.id, pick || undefined), 'Approved')}>Approve</Btn>
         <Btn tone="ghost" onClick={() => { const why = window.prompt(`Reject ${reg.name}? Reason (optional):`, ''); if (why !== null) run(r => r.rejectRegistration(reg.id, why), 'Rejected'); }}>Reject</Btn></div>
@@ -40,7 +42,6 @@ export default function Members() {
     const n = clean(name); if (!validName(n)) return notify('Enter the full name (2 to 80 letters).');
     if (await run(r => r.addMember(n), snap.cycle && snap.cycle.status !== 'CLOSED' ? 'Added. Admin must decide current or next cycle.' : 'Member added')) setName('');
   };
-  const archiveBtn = (m: Member) => manage && !m.archived && <button className="archive-btn" onClick={() => window.confirm(`Archive ${m.name}? Their history and any owed payout are kept.`) && run(r => r.archiveMember(m.id), 'Member archived')}>Archive</button>;
   const T = (k: Tab, label: string, n: number) => <span onClick={() => setTab(k)}>{tab === k ? <b>{label} {n}</b> : `${label} ${n}`}</span>;
 
   const row = (m: Member, info: React.ReactNode, pill: React.ReactNode, extra?: React.ReactNode) => (
@@ -50,6 +51,7 @@ export default function Members() {
 
   return (
     <Phone title="Members" active={3} back>
+      {snap.payAccount && <Card className="form"><b>Cashier · {snap.payAccount.method} number &amp; QR</b><PayAccountView compact /></Card>}
       {manage && <Card className="form"><Field label="Add member"><input value={name} placeholder="Full name" maxLength={80} onChange={e => setName(e.target.value)} /></Field>
         <Btn disabled={!name.trim()} onClick={add}>Add member</Btn></Card>}
       <div className="tabs four">{T('waiting', 'Waiting', waitingCount)}{T('active', 'Active', active.length)}{T('paid', 'Paid', paid.length)}{T('archived', 'Archived', archived.length)}</div>
@@ -66,13 +68,13 @@ export default function Members() {
       {tab === 'active' && <>
         <Note>Members who are active and have not received their payout yet.</Note>
         {active.map(m => { const s = slotOf.get(m.id); const t = s ? stageText(payoutStage(s, snap.eligible, snap.contributions, today)) : null;
-          return row(m, s ? `Payout: ${fmtMonth(s.month)}` : inCycle.has(m.id) ? 'In current cycle' : 'Not in current cycle', t ? <Pill tone={t.tone}>{t.short}</Pill> : <Pill>Active</Pill>, archiveBtn(m)); })}
+          return row(m, s ? `Payout: ${fmtMonth(s.month)}` : inCycle.has(m.id) ? 'In current cycle' : 'Not in current cycle', t ? <Pill tone={t.tone}>{t.short}</Pill> : <Pill>Active</Pill>);})}
         {active.length === 0 && <Card><p className="muted">No active members waiting for a payout.</p></Card>}
       </>}
 
       {tab === 'paid' && <>
         <Note>Members who already received their payout in this cycle.</Note>
-        {paid.map(m => { const p = payoutOf.get(m.id)!; return row(m, `Received ${fmtDate(p.releasedOn)} · ${peso(p.amount)}${p.ref ? ' · Ref ' + p.ref : ''}`, <Pill>Released ✓</Pill>, archiveBtn(m)); })}
+        {paid.map(m => { const p = payoutOf.get(m.id)!; return row(m, `Received ${fmtDate(p.releasedOn)} · ${peso(p.amount)}${p.ref ? ' · Ref ' + p.ref : ''}`, <Pill>Released ✓</Pill>);})}
         {paid.length === 0 && <Card><p className="muted">No payouts released yet.</p></Card>}
       </>}
 

@@ -193,3 +193,14 @@ small.pre{white-space:pre-wrap;display:block;margin:6px 0;font-size:13px}
 .qrbox .note{align-self:stretch}.qr-img{display:block;margin:0 auto}
 .btn.qr-add{padding:7px 12px;font-size:12px;min-height:0;line-height:1.2}
 .form>b{display:block;margin-bottom:4px}
+
+.qrbox.small .qr-img{width:170px;height:170px;border-radius:8px}.qrbox.small .btn{width:auto;padding:6px 14px;font-size:12px}.qrbox.small small{text-align:center}
+.arch-search{margin-bottom:8px}
+/* Messages: inbox / sent */
+.msg-list{padding:0;overflow:hidden}.msg-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.18);cursor:pointer;text-align:left}.msg-row:last-child{border-bottom:0}
+.msg-ava{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.85);color:#1a7cf0}
+.msg-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.msg-body b{font-size:15px}.msg-body small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg-meta{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-height:36px}
+.msg-badge{background:#e5283a;color:#fff;font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 5px}
+.msg-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;margin-top:26px}.msg-empty b{font-size:17px}
+.msg-env{position:relative;width:104px;height:84px;border-radius:14px;display:grid;place-items:center;background:#fff;color:#1a7cf0}.msg-env svg{width:62px;height:62px}.msg-env .msg-badge{position:absolute;top:-10px;right:-10px;min-width:30px;height:30px;border-radius:15px;font-size:15px}

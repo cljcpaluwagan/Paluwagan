@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Contribution, Cycle, FeedItem, Member, PaymentSubmission, Payout, Profile, Registration, Role, Slot, Snapshot, User } from '../types';
+import type { Contribution, Cycle, FeedItem, Member, Message, PaymentSubmission, Payout, Profile, Registration, Reminder, Role, Slot, Snapshot, User } from '../types';
 import type { Repo } from './repo';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
 
@@ -10,12 +10,12 @@ const rpc = async (fn: string, args: Record<string, unknown>) => { const r = awa
 // ---------- accounts (never reveal which half of a login was wrong) ----------
 export async function signIn(email: string, password: string): Promise<User> {
   const r = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-  if (r.error || !r.data.user) throw new Error(/confirm/i.test(r.error?.message || '') ? 'Please confirm your email first (check your inbox).' : 'Wrong email or password.');
+  if (r.error || !r.data.user) throw new Error(/confirm/i.test(r.error?.message || '') ? 'Your account is not confirmed yet. Ask the Admin (run migration 007).' : 'Wrong mobile number or password.');
   return currentUser(r.data.user.id);
 }
 export async function signUp(a: { email: string; password: string; name: string; phone?: string }): Promise<{ needsConfirm: boolean }> {
   const r = await supabase.auth.signUp({ email: a.email.trim().toLowerCase(), password: a.password, options: { data: { full_name: a.name, phone: a.phone || '' } } });
-  if (r.error) throw new Error(/registered|exists/i.test(r.error.message) ? 'That email is already registered. Try logging in.' : r.error.message);
+  if (r.error) throw new Error(/registered|exists/i.test(r.error.message) ? 'That mobile number is already registered. Try logging in.' : r.error.message);
   return { needsConfirm: !r.data.session };
 }
 export async function changePassword(newPassword: string) { const r = await supabase.auth.updateUser({ password: newPassword }); if (r.error) throw new Error(r.error.message); }
@@ -39,7 +39,7 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
         cur = cycleOf(ok(await supabase.from('cycles').select('*').eq('id', cur.id).single()));
       }
       const id = cur?.id ?? '00000000-0000-0000-0000-000000000000';
-      const [st, mem, cm, sl, px, co, au, pr, rg, py, fd] = await Promise.all([
+      const [st, mem, cm, sl, px, co, au, pr, rg, py, fd, rm, ms] = await Promise.all([
         supabase.from('app_settings').select('*').single(), supabase.from('members').select('*').order('full_name'),
         supabase.from('cycle_members').select('member_id').eq('cycle_id', id), supabase.from('payout_schedule').select('*').eq('cycle_id', id).order('payout_date'),
         supabase.from('payout_transactions').select('*').eq('cycle_id', id), supabase.from('contributions').select('*').eq('cycle_id', id),
@@ -47,6 +47,8 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
         supabase.from('registrations').select('*').eq('status', 'PENDING').order('created_at'),
         supabase.from('payment_submissions').select('*').eq('cycle_id', id).order('submitted_at', { ascending: false }).limit(150),
         supabase.rpc('payment_feed', { p_cycle: id }),
+        supabase.from('reminders').select('*').order('sent_at', { ascending: false }).limit(100),
+        supabase.from('messages').select('*').order('sent_at', { ascending: false }).limit(200),
       ]);
       const names = new Map((pr.data || []).map((p: any) => [p.id, p.full_name]));
       const linked = new Set((pr.data || []).map((p: any) => p.member_id).filter(Boolean));
@@ -61,6 +63,8 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
         closedCycles: cycles.filter(c => c.status === 'CLOSED' && c.id !== cur?.id),
         payments: (py.data || []).map((x: any): PaymentSubmission => ({ id: x.id, cycleId: x.cycle_id, memberId: x.member_id, month: x.month, method: x.method, amount: Number(x.amount), reference: x.reference, paidAt: x.paid_at ?? undefined, proofPath: x.proof_path ?? undefined, status: x.status, submittedAt: x.submitted_at, decidedAt: x.decided_at ?? undefined, rejectReason: x.reject_reason ?? undefined })),
         feed: ((fd.data as any[]) || []).map((x): FeedItem => ({ id: x.id, memberId: x.member_id, memberName: x.member_name, month: x.month, method: x.method, amount: Number(x.amount), status: x.status, submittedAt: x.submitted_at })),
+        messages: (ms.data || []).map((x: any): Message => ({ id: x.id, fromId: x.sender, fromName: names.get(x.sender) ?? (x.to_user ? 'Admin' : 'Member'), toId: x.to_user ?? null, toName: x.to_user ? (names.get(x.to_user) ?? 'Member') : 'Admin', text: x.body, sentAt: x.sent_at })),
+        reminders: (rm.data || []).map((x: any): Reminder => ({ id: x.id, memberId: x.member_id ?? null, month: x.month ?? '', text: x.body, sentAt: x.sent_at })),
         payInfo: (st.data as any)?.pay_info ?? null,
         payAccount: (st.data as any)?.pay_number ? { method: (st.data as any).pay_method ?? '', name: (st.data as any).pay_name ?? '', number: (st.data as any).pay_number, qr: (st.data as any).pay_qr ?? null, updatedAt: (st.data as any).pay_updated_at ?? undefined, updatedBy: names.get((st.data as any).pay_updated_by) as string | undefined } : null,
         registrations: (rg.data || []).map((r: any): Registration => ({ id: r.id, userId: r.user_id, name: r.full_name, phone: r.phone ?? undefined, email: r.email ?? undefined, status: r.status, createdAt: r.created_at })),
@@ -97,6 +101,8 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
     async proofUrl(path) { const r = await supabase.storage.from('payment-proofs').createSignedUrl(path, 120); if (r.error || !r.data) throw new Error('Could not open the picture'); return r.data.signedUrl; },
     setPayInfo: t => rpc('set_pay_info', { p_text: t }),
     setPayAccount: a => rpc('set_pay_account', { p_method: a.method, p_name: a.name, p_number: a.number, p_qr: a.qr ?? null }),
+    sendMessage: a => rpc('send_message', { p_to: _user.role === 'MEMBER' ? null : a.toId, p_body: a.text }),
+    sendReminder: a => rpc('send_reminder', { p_member: a.memberId, p_month: a.month, p_body: a.text }),
     updateMyProfile: a => rpc('update_my_profile', { p_name: a.name, p_phone: a.phone ?? null }),
     async listUsers() {
       const r = await supabase.rpc('admin_list_users'); if (r.error) throw new Error(r.error.message);

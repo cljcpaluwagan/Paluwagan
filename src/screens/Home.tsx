@@ -14,10 +14,10 @@ export default function Home() {
   const mine = snap.contributions.find(x => x.memberId === user.memberId && x.month === month);
   const slot = snap.slots.find(s => s.memberId === user.memberId);
   const pr = c ? progress(c, snap.eligible, snap.slots, snap.payouts) : null;
-  const waitingCount = snap.payments.filter(p => p.status === 'PENDING' && p.memberId !== user.memberId).length;   // your own payment is approved by the other staff member
+  const waitingCount = snap.payments.filter(p => p.status === 'PENDING').length;
   const paidNow = snap.contributions.filter(x => x.month === month && x.status === 'PAID').length;
   const tiles: [typeof Mail, string, Screen][] = isMember
-    ? [[CalendarDays, 'My Payout Schedule', 'schedule'], [FileText, 'My Payment History', 'payments'], [Mail, 'Message Admin', 'messages'], [ScanLine, 'Pay / Upload proof', 'payproof']]
+    ? [[CalendarDays, 'My Payout Schedule', 'schedule'], [FileText, 'My Payment History', 'payments'], [Mail, 'Messages', 'messages'], [ScanLine, 'Pay / Upload proof', 'payproof']]
     : [[Wallet, 'Do Collection', 'collection'], [CalendarDays, 'Payout Schedule', 'schedule'], [ClipboardList, 'Cycle', 'cycle'], [Users, 'Members', 'members'],
        ...(user.memberId ? [[ScanLine, 'Pay my contribution', 'payproof'], [FileText, 'My Payment History', 'payments']] as [typeof Mail, string, Screen][] : [])];
   const st = slot ? stageText(payoutStage(slot, snap.eligible, snap.contributions, today)) : null;
@@ -37,7 +37,7 @@ export default function Home() {
       <PendingFeed />
       {isMember
         ? <Card className="next-payout" onClick={() => go('schedule')}><Gift /><div><b>Next Payout</b><strong>{slot ? fmtDate(slot.date) : 'Not scheduled'}</strong></div>{st && <Pill tone={st.tone}>{st.short}</Pill>}</Card>
-        : <Card className="next-payout" onClick={() => go('cycle')}><Gift /><div><b>Payout Progress</b><strong>{pr ? `${pr.paid} of ${pr.eligible} paid out (${pr.pct}%)` : '—'}</strong></div></Card>}
+        : <Card className="next-payout" onClick={() => go('cycle')}><Gift /><div><b>Payout Progress</b><strong>{pr ? `${pr.paid} of ${pr.eligible} paid out (${pr.pct}%)` : '—'}</strong><small className="muted">{fmtMonth(month)} contributions: {paidNow} / {snap.eligible.length} paid</small></div></Card>}
     </Phone>
   );
 }

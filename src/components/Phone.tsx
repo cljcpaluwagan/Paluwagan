@@ -1,15 +1,19 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Home, Repeat2, ChartNoAxesColumn, Settings, Menu, Bell, ArrowLeft, House } from 'lucide-react';
 import { useApp, Screen } from '../state/AppContext';
+import { boxes, unreadCount } from '../lib/inbox';
 
 export function Header({ title, back = false, right = 'bell' }: { title: string; back?: boolean; right?: string }) {
-  const { back: goBack, go } = useApp();
+  const { back: goBack, go, user, snap, nameOf } = useApp();
+  const [, tick] = useState(0);   // re-count when a message is opened
+  useEffect(() => { const f = () => tick(n => n + 1); window.addEventListener('paluwagan-read', f); return () => window.removeEventListener('paluwagan-read', f); }, []);
+  const unread = user && snap ? unreadCount(user.id, boxes(user, snap, nameOf).inbox) : 0;
   const target: Screen = right === 'home' ? 'home' : right === 'settings' ? 'settings' : 'messages';
   return (
     <div className="header">
       <span onClick={back ? goBack : () => go('settings')} role="button">{back ? <ArrowLeft /> : <Menu />}</span>
       <b>{title}</b>
-      <span onClick={() => go(target)} role="button">{right === 'home' ? <House /> : right === 'settings' ? <Settings /> : <Bell />}</span>
+      <span onClick={() => go(target)} role="button" style={{ position: 'relative' }}>{right === 'home' ? <House /> : right === 'settings' ? <Settings /> : <Bell />}{right !== 'home' && right !== 'settings' && unread > 0 && <i className="msg-badge" style={{ position: 'absolute', top: -6, right: -8 }}>{unread}</i>}</span>
     </div>
   );
 }

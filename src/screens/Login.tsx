@@ -6,7 +6,7 @@ import { DEMO_MODE, DEVELOPER_CREDIT } from '../config';
 import { DEMO_USERS, getDemoUser } from '../data/demoRepo';
 import { resetPassword, signIn } from '../data/supabaseRepo';
 import { fresh, loadLock, onFail, remainingSeconds, saveLock } from '../lib/throttle';
-import { validEmail } from '../lib/validate';
+import { loginId } from '../lib/login';
 import type { Role } from '../types';
 
 const ROLES: Role[] = ['ADMIN', 'CASHIER', 'MEMBER'];
@@ -22,12 +22,12 @@ export default function Login() {
     if (busy) return;
     if (!DEMO_MODE) {
       if (remainingSeconds(lock, Date.now()) > 0) return;
-      if (!validEmail(email) || !pw) { notify('Enter your email and password.'); return; }
+      if (!loginId(email) || !pw) { notify('Enter your mobile number and password.'); return; }
     }
     setBusy(true);
     try {
       if (DEMO_MODE) { await login(getDemoUser(DEMO_USERS.find(u => u.role === role)!.id)!); return; }
-      const u = await signIn(email, pw);
+      const u = await signIn(loginId(email)!, pw);
       setLock(fresh()); saveLock(fresh()); setPw('');
       await login(u);
     } catch (e: any) {
@@ -37,14 +37,14 @@ export default function Login() {
   };
   const forgot = async () => {
     if (DEMO_MODE) { notify('Password reset works with a real account.'); return; }
-    if (!validEmail(email)) { notify('Type your email above first.'); return; }
-    await resetPassword(email); notify('If that email has an account, a reset link was sent.');
+    const id = loginId(email); if (!id || !email.includes('@')) { notify('Forgot your password? Ask the Admin to reset it for you.'); return; }   // only older accounts that have a real email can use a reset link
+    await resetPassword(id); notify('If that email has an account, a reset link was sent.');
   };
   return (
     <section className="phone login" style={brand.bg ? { backgroundImage: `linear-gradient(rgba(3,10,35,.55),rgba(3,10,35,.74)), url(${brand.bg})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
       <div className="login-hero"><img className="login-logo" src={brand.logo || logo} alt="Paluwagan" /></div>
       <div className="login-form">
-        <label><UserRound /><input type="email" inputMode="email" autoComplete="username" autoCapitalize="none" placeholder={DEMO_MODE ? 'Demo mode: just pick a role' : 'Email'} value={email} onChange={e => setEmail(e.target.value)} disabled={DEMO_MODE} /></label>
+        <label><UserRound /><input type="text" inputMode="tel" autoComplete="username" autoCapitalize="none" placeholder={DEMO_MODE ? 'Demo mode: just pick a role' : 'Mobile number'} value={email} onChange={e => setEmail(e.target.value)} disabled={DEMO_MODE} /></label>
         <label><LockKeyhole /><input type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} disabled={DEMO_MODE} onKeyDown={e => e.key === 'Enter' && submit()} /><Eye className="eye" onClick={() => setShow(!show)} /></label>
         <a onClick={forgot}>Forgot Password?</a>
         <button onClick={submit} disabled={busy || wait > 0}>{wait > 0 ? `Too many tries. Wait ${wait}s` : busy ? 'Please wait…' : 'Login'}</button>

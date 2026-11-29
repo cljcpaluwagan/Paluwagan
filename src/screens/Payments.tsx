@@ -32,7 +32,7 @@ export default function Payments() {
         <Card className="reminder"><Info /><div><b>Payment Reminder</b><p>Please settle your monthly contribution before the due date{c ? ` (reminder ${c.reminderDays} days before)` : ''}.</p></div></Card>
         {snap.payAccount && <Card className="form"><b>Cashier {snap.payAccount.method} number &amp; QR</b><PayAccountView /></Card>}
         <button className="wide" onClick={() => go('payproof')}>Pay / Upload proof</button>
-        <button className="wide" onClick={() => go('messages')}><Send /> Message Admin</button>
+        <button className="wide" onClick={() => go('messages')}><Send /> Messages</button>
       </> : mine.length === 0 && partials.length === 0 ? <Card><p className="muted">No payments recorded yet.</p></Card> : <>{partials.map(x => <Card key={'p' + x.m}><div className="between"><b>{fmtMonth(x.m)}</b><Pill tone="orange">Partial</Pill></div><p>Paid {peso(x.b.paid)} · Balance {peso(x.b.balance)}</p></Card>)}{mine.map(x => (
         <Card key={x.id}><div className="between"><b>{fmtMonth(x.month)}</b>{x.status === 'PAID' ? <Pill>✓ Paid</Pill> : <Pill tone="orange">Pending</Pill>}</div><p>{peso(x.amount)} · {x.method ?? '—'} · {x.paidOn ? fmtDate(x.paidOn) : '—'}</p></Card>
       ))}</>}

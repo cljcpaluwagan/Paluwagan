@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { shownEmail } from '../lib/login';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { Note } from '../components/ui';
@@ -26,7 +27,7 @@ export default function Users() {
       <Note>Cashiers can record payments and release payouts. Only Admins can close cycles and manage users. New accounts are Members until you change them. Cashiers and Admins are members too: link each one to their own member record so they can pay their contribution (the other staff member approves it).</Note>
       {!list ? <Card><p className="muted">Loading…</p></Card> : list.map(p => (
         <Card key={p.id} className="mrow"><div className="mrow-in">
-          <div className="mrow-info"><b>{p.name}{p.id === user.id ? ' (you)' : ''}</b><small className="muted">{p.email ?? '—'}</small></div>
+          <div className="mrow-info"><b>{p.name}{p.id === user.id ? ' (you)' : ''}</b><small className="muted">{shownEmail(p.email) ?? p.phone ?? '—'}</small></div>
           <div className="mrow-act">
             <Pill tone={p.role === 'ADMIN' ? 'orange' : p.role === 'CASHIER' ? 'blue' : 'green'}>{p.role[0] + p.role.slice(1).toLowerCase()}</Pill>
             <select value={p.role} disabled={p.id === user.id} onChange={e => change(p, e.target.value as Role)}>{(['MEMBER', 'CASHIER', 'ADMIN'] as Role[]).map(r => <option key={r} value={r}>{r[0] + r.slice(1).toLowerCase()}</option>)}</select>

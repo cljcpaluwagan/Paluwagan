@@ -9,7 +9,7 @@ import { decodeQrImage, qrDataUrl, saveQr } from '../lib/qr';
 import { fmtDate } from '../lib/dates';
 
 /** Members: the Cashier's mobile number and QR are shown right away, with a Download QR button (to upload it inside GCash / Maya). */
-export function PayAccountView() {
+export function PayAccountView({ compact = false }: { compact?: boolean }) {
   const { snap, notify } = useApp(); const a = snap?.payAccount;
   const [img, setImg] = useState('');
   useEffect(() => { let on = true; setImg(''); if (a?.qr) qrDataUrl(a.qr).then(u => { if (on) setImg(u); }).catch(() => { /* no QR shown */ }); return () => { on = false; }; }, [a?.qr]);
@@ -25,11 +25,11 @@ export function PayAccountView() {
     <>
       <div className="acct"><small className="muted">Cashier · {a.method} {isWallet ? 'mobile number' : 'account number'}</small><b>{a.name}</b>
         <div className="copy"><strong>{a.number}</strong><Btn tone="ghost" onClick={copy}><Copy size={14} /> Copy number</Btn></div></div>
-      {a.qr ? <div className="qrbox">{img ? <img className="qr-img" src={img} alt={`${a.method} QR of ${a.name}`} /> : <GrayImage square icon={<QrCode size={36} />} label="Making the QR…" />}
+      {a.qr ? <div className={'qrbox' + (compact ? ' small' : '')}>{img ? <img className="qr-img" src={img} alt={`${a.method} QR of ${a.name}`} /> : <GrayImage square icon={<QrCode size={36} />} label="Making the QR…" />}
         {img && <Btn onClick={share}><Download size={16} /> Download QR</Btn>}
-        <small className="muted">Open {a.method} → Pay QR / Scan → <b>Upload QR</b>, then choose the downloaded picture. Check that the name shown is <b>{a.name}</b> before you pay.</small></div>
+        <small className="muted">{compact ? <>Scan with {a.method} or any banking app. Check that the name shown is <b>{a.name}</b>.</> : <>Open {a.method} → Pay QR / Scan → <b>Upload QR</b>, then choose the downloaded picture. Check that the name shown is <b>{a.name}</b> before you pay.</>}</small></div>
         : <small className="muted">The Cashier has not added a QR yet. Send to the number above.</small>}
-      {a.updatedAt && <small className="muted">Account details last changed {fmtDate(a.updatedAt.slice(0, 10))}. If this changes without the Cashier telling you, ask first.</small>}
+      {!compact && a.updatedAt && <small className="muted">Account details last changed {fmtDate(a.updatedAt.slice(0, 10))}. If this changes without the Cashier telling you, ask first.</small>}
     </>
   );
 }

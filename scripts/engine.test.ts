@@ -110,3 +110,29 @@ test('partial payments add up to a balance, then the month is paid', () => {
   assert.equal(monthBalance([pay(910), pay(90)], [], 'c', 'm', '2026-11', 1000).balance, 0);
   assert.equal(monthBalance([], [{ cycleId: 'c', memberId: 'm', month: '2026-11', status: 'PAID' }], 'c', 'm', '2026-11', 1000).partial, false);
 });
+
+test('monthly pot is shared by the month recipients, not paid in full to each', async () => {
+  const { monthlyPot, payoutAmount, monthStats, progress } = await import('../src/lib/engine.ts');
+  const c = cycle(); const members = ids(24);
+  const slots = generateSchedule(cfg(2), members);
+  assert.equal(monthlyPot(c, 24), 24000);
+  const [a, b] = slots.filter(s => s.month === slots[0].month);
+  assert.equal(payoutAmount(c, 24, a, slots, []), 12000);
+  const first = { id: 'px', cycleId: 'c1', slotId: a.id, memberId: a.memberId, scheduledMonth: a.month, scheduledDate: a.date, releasedOn: a.date, amount: 12000, cashierId: 'x' };
+  assert.equal(payoutAmount(c, 24, b, slots.map(s => s.id === a.id ? { ...s, status: 'RELEASED' as const } : s), [first]), 12000);
+  assert.equal(progress(c, members, slots, []).scheduledAmount, 12 * 24000);   // grand total 288,000
+  const ms = monthStats(c, members, slots, [first], [], slots[0].month);
+  assert.deepEqual([ms.scheduledAmount, ms.releasedAmount, ms.collectedAmount], [24000, 12000, 0]);
+});
+
+test('inbox / sent: member writes to Admin only, Admin sees it and can reply', async () => {
+  const { boxes } = await import('../src/lib/inbox.ts');
+  const m = { id: 'x1', fromId: 'um', fromName: 'Salyn', toId: null, toName: 'Admin', text: 'Hello admin', sentAt: '2026-11-29T09:00:00Z' };
+  const reply = { id: 'x2', fromId: 'ua', fromName: 'Admin', toId: 'um', toName: 'Salyn', text: 'Hi Salyn', sentAt: '2026-11-29T10:00:00Z' };
+  const rem = { id: 'r1', memberId: null, month: '2026-11', text: 'Please pay', sentAt: '2026-11-28T09:00:00Z' };
+  const snap = { messages: [m, reply], reminders: [rem] };
+  const mem = boxes({ id: 'um', role: 'MEMBER' }, snap, () => '?');
+  assert.deepEqual(mem.inbox.map(i => i.id), ['x2', 'rr1']); assert.deepEqual(mem.sent.map(i => i.id), ['x1']);
+  const adm = boxes({ id: 'ua', role: 'ADMIN' }, snap, () => '?');
+  assert.deepEqual(adm.inbox.map(i => i.id), ['x1']); assert.equal(adm.inbox[0].replyToId, 'um'); assert.deepEqual(adm.sent.map(i => i.id), ['x2', 'rr1']);
+});
