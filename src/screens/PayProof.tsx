@@ -9,6 +9,7 @@ import { METHODS } from '../lib/receipt';
 import { PayAccountView } from '../components/PayAccount';
 import { fmtDate, fmtMonth, monthOf, peso } from '../lib/dates';
 import { can } from '../lib/permissions';
+import { monthBalance } from '../lib/balance';
 
 export default function PayProof() {
   const { user, snap, today, run, notify } = useApp();
@@ -26,9 +27,11 @@ export default function PayProof() {
   const staff = user.role !== 'MEMBER';
 
   const mine = snap.payments.filter(p => p.memberId === user.memberId);
-  const taken = new Set([...snap.contributions.filter(k => k.memberId === user.memberId && k.status === 'PAID').map(k => k.month), ...mine.filter(p => p.status !== 'REJECTED').map(p => p.month)]);
+  const taken = new Set([...snap.contributions.filter(k => k.memberId === user.memberId && k.status === 'PAID').map(k => k.month), ...mine.filter(p => p.status === 'PENDING').map(p => p.month)]);   // a month with only a partial payment stays open, so the balance can be paid
   const months = monthRange(c.startMonth, [c.startMonth, monthOf(today)].sort().reverse()[0]).filter(m => !taken.has(m));
   const chosen = months.includes(month) ? month : months[0];
+  const balOf = (m: string) => monthBalance(snap.payments, snap.contributions, c.id, user.memberId!, m, c.contribution);
+  const bal = chosen ? balOf(chosen) : null;   // only shows when an earlier partial payment was approved
 
   const clearPicture = () => { if (url.current) URL.revokeObjectURL(url.current); if (cropUrl.current) URL.revokeObjectURL(cropUrl.current); url.current = ''; cropUrl.current = ''; setPreview(''); setCrop(''); setWhole(false); };
   /** The picture is only used to read the details. It is never uploaded or saved. */
@@ -51,7 +54,8 @@ export default function PayProof() {
     if (!f.method) return notify('Choose the bank or e-wallet you used.');
     if (!(amount > 0)) return notify('Enter the amount you sent.');
     if (f.reference.replace(/[^A-Za-z0-9]/g, '').length < 4) return notify('Enter the reference number from your receipt.');
-    if (amount < c.contribution && !window.confirm(`The monthly contribution is ${peso(c.contribution)} but you entered ${peso(amount)}. Send anyway?`)) return;
+    const due = bal?.partial ? bal.balance : c.contribution;
+    if (amount < due && !window.confirm(`${bal?.partial ? `Your balance for this month is ${peso(due)}` : `The monthly contribution is ${peso(due)}`} but you entered ${peso(amount)}. This is a partial payment: ${peso(Math.round((due - amount) * 100) / 100)} will still be due. Send anyway?`)) return;
     const ok = await run(r => r.submitPayment({ cycleId: c.id, month: chosen, method: f.method, amount, reference: f.reference.trim(), paidAt: f.paidAt || undefined }), staff ? 'Sent. The other staff member will approve it.' : 'Sent to the Cashier. Waiting for approval.');
     if (ok) { clearPicture(); setMsg(''); setF({ method: '', amount: '', reference: '', paidAt: '' }); }
   };
@@ -60,7 +64,8 @@ export default function PayProof() {
       <Card className="form"><b>1. Send the money</b>
         <PayAccountView />
         {(snap.payInfo?.trim() || !snap.payAccount) && <small className="pre">{snap.payInfo?.trim() ? snap.payInfo : 'Ask the Cashier where to send your payment (GCash, Maya or bank transfer).'}</small>}
-        <small className="muted">Monthly contribution: {peso(c.contribution)}</small></Card>
+        <small className="muted">Monthly contribution: {peso(c.contribution)}</small>
+        {bal?.partial && <Note tone="warn">Balance for {fmtMonth(chosen!)}: <b>{peso(bal.balance)}</b> (already paid {peso(bal.paid)}).</Note>}</Card>
       <Card className="form"><b>2. Add the screenshot of your receipt</b>
         <small className="muted">The app reads it and fills in the boxes below. The picture is not saved.</small>
         <div className="btn-row"><Btn onClick={() => cam.current?.click()} disabled={reading}><Camera size={16} /> Take photo</Btn><Btn tone="ghost" onClick={() => gal.current?.click()} disabled={reading}><ImageIcon size={16} /> Choose</Btn></div>
@@ -73,7 +78,7 @@ export default function PayProof() {
         </> : <GrayImage icon={<ImageIcon size={32} />} label="Your receipt will show here" />}
         {msg && <Note>{msg}</Note>}</Card>
       <Card className="form"><b>3. Check the details</b>
-        <Field label="Payment for month"><select value={chosen ?? ''} onChange={e => setMonth(e.target.value)}>{months.length ? months.map(m => <option key={m} value={m}>{fmtMonth(m)}</option>) : <option value="">All months paid or waiting</option>}</select></Field>
+        <Field label="Payment for month"><select value={chosen ?? ''} onChange={e => setMonth(e.target.value)}>{months.length ? months.map(m => <option key={m} value={m}>{fmtMonth(m)}{balOf(m).partial ? ` · balance ${peso(balOf(m).balance)}` : ''}</option>) : <option value="">All months paid or waiting</option>}</select></Field>
         <Field label="Bank or e-wallet"><select value={f.method} onChange={e => setF({ ...f, method: e.target.value })}><option value="">Choose…</option>{METHODS.map(m => <option key={m}>{m}</option>)}</select></Field>
         <Field label="Amount sent (₱)"><input inputMode="decimal" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Reference number"><input value={f.reference} maxLength={40} autoCapitalize="characters" onChange={e => setF({ ...f, reference: e.target.value })} /></Field>

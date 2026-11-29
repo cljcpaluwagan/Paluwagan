@@ -101,3 +101,12 @@ test('day before works across month and year ends', () => {
   const t = { ...s, month: '2026-12', date: '2026-12-01' };
   assert.equal(payoutStage(t, ids(1), paidBy('2026-12', 1), '2026-11-30').stage, 'SCHEDULED');
 });
+
+import { monthBalance } from '../src/lib/balance.ts';
+test('partial payments add up to a balance, then the month is paid', () => {
+  const pay = (amount: number, status: 'APPROVED' | 'PENDING' | 'REJECTED' = 'APPROVED') => ({ cycleId: 'c', memberId: 'm', month: '2026-11', amount, status });
+  assert.deepEqual(monthBalance([], [], 'c', 'm', '2026-11', 1000), { paid: 0, balance: 1000, partial: false });
+  assert.deepEqual(monthBalance([pay(910), pay(500, 'PENDING'), pay(300, 'REJECTED')], [], 'c', 'm', '2026-11', 1000), { paid: 910, balance: 90, partial: true });
+  assert.equal(monthBalance([pay(910), pay(90)], [], 'c', 'm', '2026-11', 1000).balance, 0);
+  assert.equal(monthBalance([], [{ cycleId: 'c', memberId: 'm', month: '2026-11', status: 'PAID' }], 'c', 'm', '2026-11', 1000).partial, false);
+});

@@ -158,7 +158,7 @@ export function makeDemoRepo(user: User): Repo {
         if (!(a.amount > 0)) throw new Error('Enter the amount you sent');
         const all = d.pays ?? [];
         if (all.some(x => x.status !== 'REJECTED' && norm(x.reference) === norm(ref))) throw new Error('That reference number was already used, or you already have a payment waiting for this month');
-        if (all.some(x => x.cycleId === c.id && x.memberId === user.memberId && x.month === a.month && x.status !== 'REJECTED')) throw new Error('That reference number was already used, or you already have a payment waiting for this month');
+        if (all.some(x => x.cycleId === c.id && x.memberId === user.memberId && x.month === a.month && x.status === 'PENDING')) throw new Error('That reference number was already used, or you already have a payment waiting for this month');
         if (d.contributions.some(k => k.cycleId === c.id && k.memberId === user.memberId && k.month === a.month && k.status === 'PAID')) throw new Error('That month is already paid');
         const id = uid(); (d.pays ||= []).unshift({ id, cycleId: c.id, memberId: user.memberId!, month: a.month, method: a.method, amount: a.amount, reference: ref, paidAt: a.paidAt, proofPath: proof ? id : undefined, status: 'PENDING', submittedAt: new Date().toISOString() });
         if (proof) (d.proofs ||= {})[id] = proof; log(d, 'payment.submit', { id, month: a.month, amount: a.amount });
@@ -168,11 +168,14 @@ export function makeDemoRepo(user: User): Repo {
       assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
       if (s.memberId === user.memberId) throw new Error('You cannot approve your own payment. Ask the other staff member.');
       const c = cyc(d, s.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
-      if (s.amount < c.contribution && !force) throw new Error(`The amount is less than the monthly contribution (${c.contribution}). Reject it, or approve with override.`);
-      const i = d.contributions.findIndex(k => k.cycleId === c.id && k.memberId === s.memberId && k.month === s.month);
-      const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: s.memberId, month: s.month, amount: c.contribution, status: 'PAID', method: s.method, paidOn: s.paidAt ?? todayISO(), confirmedBy: user.id };
-      if (i >= 0) d.contributions[i] = row; else d.contributions.push(row);
-      s.status = 'APPROVED'; s.decidedAt = new Date().toISOString(); log(d, 'payment.approve', { id, member: s.memberId, month: s.month });
+      s.status = 'APPROVED'; s.decidedAt = new Date().toISOString();   // partial payments are counted; the month is PAID only when the approved payments add up to the contribution
+      const total = (d.pays ?? []).filter(x => x.cycleId === c.id && x.memberId === s.memberId && x.month === s.month && x.status === 'APPROVED').reduce((t, x) => t + x.amount, 0);
+      if (total >= c.contribution) {
+        const i = d.contributions.findIndex(k => k.cycleId === c.id && k.memberId === s.memberId && k.month === s.month);
+        const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: s.memberId, month: s.month, amount: c.contribution, status: 'PAID', method: s.method, paidOn: s.paidAt ?? todayISO(), confirmedBy: user.id };
+        if (i >= 0) d.contributions[i] = row; else d.contributions.push(row);
+      }
+      log(d, 'payment.approve', { id, member: s.memberId, month: s.month, total });
     }),
     rejectPayment: (id, reason) => tx(d => {
       assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');

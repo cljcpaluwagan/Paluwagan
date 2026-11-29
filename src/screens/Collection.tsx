@@ -5,6 +5,7 @@ import { useApp } from '../state/AppContext';
 import { fmtMonth, monthOf, peso, todayISO } from '../lib/dates';
 import { lastMonth } from '../lib/engine';
 import { monthRange } from '../components/ui';
+import { monthBalance } from '../lib/balance';
 import { can } from '../lib/permissions';
 
 export default function Collection() {
@@ -17,6 +18,8 @@ export default function Collection() {
   const months = monthRange(c.startMonth < monthOf(today) ? c.startMonth : monthOf(today), end);
   const paidOf = (id: string) => snap.contributions.find(x => x.memberId === id && x.month === period && x.status === 'PAID');
   const paid = snap.eligible.filter(id => paidOf(id)).length, total = snap.eligible.length, pct = total ? Math.round(paid / total * 100) : 0;
+  const balOf = (id: string) => monthBalance(snap.payments, snap.contributions, c.id, id, period, c.contribution);   // partial payments, only where there is one
+  const partialSum = snap.eligible.reduce((t, id) => { const b = balOf(id); return t + (b.partial ? b.paid : 0); }, 0);
   const open = c.status === 'ACTIVE' || c.status === 'AWAITING_COMPLETION';
   const sentWaiting = (id: string) => snap.feed.some(x => x.memberId === id && x.month === period && x.status === 'PENDING');
   const toggle = (id: string) => {
@@ -35,8 +38,8 @@ export default function Collection() {
       <div className="member-list">{snap.eligible.map(id => { const m = snap.members.find(x => x.id === id); const p = paidOf(id); return (
         <div className="member" key={id} onClick={() => toggle(id)}>
           <div className="mini-avatar">{nameOf(id).split(' ').map(x => x[0]).join('').slice(0, 2)}</div><b>{nameOf(id)}{m?.archived ? ' (archived)' : ''}</b><strong>{peso(c.contribution)}</strong>
-          <Pill tone={p ? 'green' : sentWaiting(id) ? 'blue' : 'orange'}>{p ? '✓ Paid' : sentWaiting(id) ? 'Sent · waiting' : 'Pending'}</Pill></div>); })}</div>
-      <Card className="totals"><div><small>Total Collected</small><b>{peso(paid * c.contribution)}</b></div><div><small>Expected Amount</small><b>{peso(total * c.contribution)}</b></div></Card>
+          <Pill tone={p ? 'green' : sentWaiting(id) ? 'blue' : 'orange'}>{p ? '✓ Paid' : sentWaiting(id) ? 'Sent · waiting' : balOf(id).partial ? `Balance ${peso(balOf(id).balance)}` : 'Pending'}</Pill></div>); })}</div>
+      <Card className="totals"><div><small>Total Collected</small><b>{peso(paid * c.contribution + partialSum)}</b></div><div><small>Expected Amount</small><b>{peso(total * c.contribution)}</b></div></Card>
       {staff && open && <p className="muted center">Tap a member to confirm or undo their payment.</p>}
       {staff && open && user.memberId && <button className="wide" onClick={() => go('payproof')}>Pay my contribution</button>}
       <button className="wide" onClick={() => go('reports')}>▥　View Details</button>
