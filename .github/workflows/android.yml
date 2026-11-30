@@ -71,8 +71,8 @@ jobs:
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             echo "KS_FILE=$RUNNER_TEMP/release.keystore" >> $GITHUB_ENV; echo "KS_PW=$KS_PASS" >> $GITHUB_ENV; echo "KS_AL=$KS_ALIAS" >> $GITHUB_ENV
           else
-            echo "No signing secrets set: using the bundled signing/paluwagan-ci.keystore (fine for testing, replace for real use)."
-            echo "KS_FILE=$GITHUB_WORKSPACE/signing/paluwagan-ci.keystore" >> $GITHUB_ENV; echo "KS_PW=paluwagan-ci" >> $GITHUB_ENV; echo "KS_AL=paluwagan" >> $GITHUB_ENV
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 is EMPTY. Add it at Settings > Secrets and variables > Actions > Repository secrets (tab Actions, not Codespaces or Dependabot)."
+            exit 1
           fi
       - name: Build signed release APK (falls back to a build without the auto-update plugin if needed)
         shell: bash
