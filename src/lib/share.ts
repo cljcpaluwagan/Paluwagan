@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { DOWNLOAD_URL, GITHUB_REPO, IOS_URL, WEB_URL } from '../config';
+import { DOWNLOAD_URL, GITHUB_REPO, IOS_URL, SITE_URL, WEB_URL } from '../config';
 
 /** Opens the phone's share sheet (WhatsApp, Messenger, SMS ...). Falls back to the browser share, then to copying. Returns what happened. */
 export async function shareText(title: string, text: string): Promise<'shared' | 'copied' | 'failed'> {
@@ -23,6 +23,7 @@ export function downloadLinks(): DownloadLinks {
 }
 export async function downloadLines(): Promise<string[]> {
   const l = downloadLinks(), out: string[] = [];
+  if (SITE_URL) out.push(`Download page: ${SITE_URL}`);
   if (l.android) out.push(`${l.ios ? 'Android: ' : 'Download the app: '}${l.android}`);
   if (l.ios) out.push(`iPhone${l.iosKind === 'web' ? ' (open in Safari, tap Share, then Add to Home Screen)' : ''}: ${l.ios}`);
   return out;

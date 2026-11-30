@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, Download, Share2, Smartphone, Apple } from 'lucide-react';
+import { Copy, Download, Share2, Smartphone, Apple, Globe } from 'lucide-react';
 import { Phone, Card } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { Btn, Note, Title } from '../components/ui';
 import { copyText, downloadLinks, shareText } from '../lib/share';
 import { qrDataUrl, saveQr } from '../lib/qr';
+import { SITE_URL } from '../config';
 import { openUrl } from '../lib/updateCheck';
 
 /** One card per phone type: a big download button, a link anyone can share, and a QR code that opens the same link. */
@@ -36,6 +37,9 @@ export default function AppLinks() {
   return (
     <Phone title="Download links & QR" active={3} back>
       <Title>Share the app</Title>
+      <LinkCard icon={<Globe size={16} />} title="Download page (easiest to share)" url={SITE_URL}
+        message={`${group} app: ${SITE_URL}\nOpen the link and tap Download.`}
+        hint="Share this one link. Members open it and tap the Download button." />
       <LinkCard icon={<Smartphone size={16} />} title="Android (APK)" url={l.android}
         message={`${group} app (Android): ${l.android}\nOpen the file, allow "Install unknown apps" if the phone asks, then log in with your username.`}
         hint={l.android ? 'This link always gives the newest version. If the phone asks, allow "Install unknown apps" for your browser.' : 'No download address yet. Set VITE_GITHUB_REPO (or VITE_DOWNLOAD_URL) in the build.'} />
