@@ -9,7 +9,7 @@ import { loginId, normalizeMobile } from '../lib/login';
 export default function Register() {
   const { back, login, brand } = useApp();
   const [f, setF] = useState({ name: '', phone: '', pw: '', pw2: '' });
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState('');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState(''); const [auto, setAuto] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const submit = async () => {
     const name = clean(f.name); const issues = passwordIssues(f.pw);
@@ -20,7 +20,12 @@ export default function Register() {
     setErr(''); setBusy(true);
     try {
       const r = await signUp({ email, password: f.pw, name, phone: mobile });
-      if (!r.needsConfirm) { await login(await currentUser()); return; }
+      if (!r.needsConfirm) {   // signed in straight away: show the success animation, then open the app (Pending screen, or Home for the very first account)
+        setAuto(true); setDone('Your account is ready.');
+        await new Promise(res => window.setTimeout(res, 2300));
+        try { await login(await currentUser()); } catch { setAuto(false); setDone('Your account is ready. Please log in with your mobile number and password.'); }
+        return;
+      }
       setDone('Registration sent. The Admin or Cashier will approve your membership, then log in with your mobile number and password.');
     } catch (e: any) { setErr(e.message || 'Could not create the account.'); } finally { setBusy(false); }
   };
@@ -28,7 +33,7 @@ export default function Register() {
     <section className="phone login" style={brand.bg ? { backgroundImage: `linear-gradient(rgba(3,10,35,.55),rgba(3,10,35,.74)), url(${brand.bg})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
       <div className="login-hero small"><img className="login-logo" src={brand.logo || logo} alt="Paluwagan" /></div>
       <div className="login-form scroll">
-        {done ? <><b>Registration sent</b><p className="center">{done}</p><button onClick={back}>Back to login</button></> : <>
+        {done ? <div className="reg-success"><svg className="reg-check" viewBox="0 0 52 52" aria-hidden="true"><circle className="reg-circle" cx="26" cy="26" r="23" fill="none" /><path className="reg-tick" fill="none" d="M15 27l8 8 15-17" /></svg><b>Successfully registered!</b><p className="center">{done}</p>{auto ? <small className="center muted">Opening the app…</small> : <button onClick={back}>Back to login</button>}</div> : <>
           <b className="select-role">Create your account</b>
           <label><UserRound /><input placeholder="Full name" autoComplete="name" value={f.name} onChange={set('name')} maxLength={80} /></label>
           <label><PhoneIcon /><input placeholder="Mobile number (you log in with this)" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} maxLength={20} /></label>

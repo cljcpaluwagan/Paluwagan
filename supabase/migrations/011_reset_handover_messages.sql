@@ -75,15 +75,10 @@ begin
 end $$;
 revoke all on function demote_to_member(uuid) from public, anon, authenticated;
 
--- Members that have an account and can be appointed (Admin or Cashier asks).
-create or replace function handover_candidates() returns table (id uuid, full_name text, member_id uuid) language plpgsql stable security definer set search_path = public as $$
-begin perform must_be('ADMIN', 'CASHIER');
-  return query select p.id, p.full_name, p.member_id from profiles p join members m on m.id = p.member_id
-    where p.role = 'MEMBER' and not m.archived and p.id <> auth.uid() order by p.full_name; end $$;
-revoke all on function handover_candidates() from public, anon;
-grant execute on function handover_candidates() to authenticated;
+-- handover_candidates() is defined in 012 (it also reports who has a login), so it is not created here.
 
 -- Everyone with access can see who the Admin(s) and Cashier are (names only). Staff also see the members that have an account (to write to them).
+drop function if exists staff_directory();
 create or replace function staff_directory() returns table (id uuid, full_name text, role app_role) language plpgsql stable security definer set search_path = public as $$
 begin if not has_access() then raise exception 'Not allowed'; end if;
   return query select p.id, p.full_name, p.role from profiles p where p.role in ('ADMIN', 'CASHIER') or (is_staff() and p.member_id is not null) order by p.full_name; end $$;

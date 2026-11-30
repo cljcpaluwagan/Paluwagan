@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { UserRound, LockKeyhole, Eye } from 'lucide-react';
 import logo from '../assets/logo.png';
 import { useApp } from '../state/AppContext';
-import { DEVELOPER_CREDIT } from '../config';
+import { APP_VERSION, DEVELOPER_CREDIT } from '../config';
+import { applyLiveUpdate } from '../lib/liveUpdate';
+import { checkForUpdate, openUrl } from '../lib/updateCheck';
 import { requestPasswordReset, signIn } from '../data/supabaseRepo';
 import { fresh, loadLock, onFail, remainingSeconds, saveLock } from '../lib/throttle';
 import { loginId } from '../lib/login';
@@ -28,7 +30,17 @@ export default function Login() {
       notify(e.message || 'Login failed');
     } finally { setBusy(false); }
   };
-  const [asked, setAsked] = useState(false);
+  const [asked, setAsked] = useState(false); const [checking, setChecking] = useState(false);
+  /** Works before login, so a phone stuck on an old version can still get the new one. */
+  const update = async () => {
+    if (checking) return; setChecking(true);
+    try {
+      const v = await applyLiveUpdate(true); if (v) { notify(`Updating to v${v}…`); return; }
+      const u = await checkForUpdate();
+      if (!u) { notify(`You're up to date (v${APP_VERSION}).`); return; }
+      if (window.confirm(`Version ${u.version} is ready. Download it now?`)) openUrl(u.url);
+    } catch (e: any) { notify('Update check failed: ' + (e.message || 'try again')); } finally { setChecking(false); }
+  };
   /** Reset button: asks the Admin for a temporary password. The Admin sends it to the member (message / WhatsApp). */
   const forgot = async () => {
     const id = loginId(email); if (!id) { notify('Type your mobile number above first, then tap Request password reset.'); return; }
@@ -45,6 +57,7 @@ export default function Login() {
         <a onClick={forgot}>{asked ? 'Request sent ✓ The Admin will give you a temporary password' : 'Forgot Password? Request reset'}</a>
         <button onClick={submit} disabled={busy || wait > 0}>{wait > 0 ? `Too many tries. Wait ${wait}s` : busy ? 'Please wait…' : 'Login'}</button>
         <a className="link" onClick={() => go('register')}>New here? Create an account</a>
+        <a className="link" onClick={update}>{checking ? 'Checking…' : `Check for updates · v${APP_VERSION}`}</a>
         {toast && <p className="center muted">{toast}</p>}
         <footer>Church Community<br />{DEVELOPER_CREDIT}</footer>
       </div>
