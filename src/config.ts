@@ -11,7 +11,7 @@ export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY 
 export const LOGIN_DOMAIN: string = import.meta.env.VITE_LOGIN_DOMAIN || 'paluwagan.app';
 /** Where members download the app. Leave empty to use the latest GitHub Release for Android. IOS_URL = your TestFlight / App Store link. */
 export const DOWNLOAD_URL: string = import.meta.env.VITE_DOWNLOAD_URL || '';
-/** The public download page (GitHub Pages, docs/index.html). The Admin shares this one easy link. */
+/** The public download page (GitHub Pages, docs/index.html). The Download button, QR and Share link open this nice page instead of a bare file download. */
 export const SITE_URL: string = import.meta.env.VITE_SITE_URL || 'https://cljcpaluwagan.github.io/Paluwagan/';
 export const IOS_URL: string = import.meta.env.VITE_IOS_URL || '';
 /** Optional: the web address of the app (e.g. your Netlify / Vercel site). iPhones without a TestFlight link can open it in Safari and use Share -> Add to Home Screen. */

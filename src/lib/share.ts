@@ -17,13 +17,12 @@ export async function copyText(text: string): Promise<boolean> {
 /** Permanent download links. The Android link always points to the NEWEST APK (so a QR printed today still works after every update). */
 export interface DownloadLinks { android: string; ios: string; iosKind: 'store' | 'web' | 'none' }
 export function downloadLinks(): DownloadLinks {
-  const android = DOWNLOAD_URL || (GITHUB_REPO ? `https://github.com/${GITHUB_REPO}/releases/latest/download/paluwagan.apk` : '');
+  const android = SITE_URL || DOWNLOAD_URL || (GITHUB_REPO ? `https://github.com/${GITHUB_REPO}/releases/latest/download/paluwagan.apk` : '');
   const ios = IOS_URL || WEB_URL;
   return { android, ios, iosKind: IOS_URL ? 'store' : WEB_URL ? 'web' : 'none' };
 }
 export async function downloadLines(): Promise<string[]> {
   const l = downloadLinks(), out: string[] = [];
-  if (SITE_URL) out.push(`Download page: ${SITE_URL}`);
   if (l.android) out.push(`${l.ios ? 'Android: ' : 'Download the app: '}${l.android}`);
   if (l.ios) out.push(`iPhone${l.iosKind === 'web' ? ' (open in Safari, tap Share, then Add to Home Screen)' : ''}: ${l.ios}`);
   return out;

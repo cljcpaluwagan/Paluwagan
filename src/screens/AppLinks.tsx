@@ -38,7 +38,7 @@ export default function AppLinks() {
       <Title>Share the app</Title>
       <LinkCard icon={<Smartphone size={16} />} title="Android (APK)" url={l.android}
         message={`${group} app (Android): ${l.android}\nOpen the file, allow "Install unknown apps" if the phone asks, then log in with your username.`}
-        hint={l.android ? 'This link always gives the newest version. If the phone asks, allow "Install unknown apps" for your browser.' : 'No download address yet. Set VITE_GITHUB_REPO (or VITE_DOWNLOAD_URL) in the build.'} />
+        hint={l.android ? 'Opens the download page with the newest version. If the phone says "File might be harmful", tap Download anyway, then allow "Install unknown apps".' : 'No download address yet. Set VITE_GITHUB_REPO (or VITE_DOWNLOAD_URL) in the build.'} />
       <Note>These links contain no password. Send each member their username and temporary password separately.</Note>
     </Phone>
   );
