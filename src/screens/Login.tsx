@@ -7,7 +7,7 @@ import { applyPendingNow, checkNow } from '../lib/liveUpdate';
 import { openUrl } from '../lib/updateCheck';
 import { downloadLinks } from '../lib/share';
 import { Capacitor } from '@capacitor/core';
-import { Download } from 'lucide-react';
+import { Download, X, RefreshCw } from 'lucide-react';
 import { requestPasswordReset, signIn } from '../data/supabaseRepo';
 import { fresh, loadLock, onFail, remainingSeconds, saveLock } from '../lib/throttle';
 import { loginId } from '../lib/login';
@@ -36,6 +36,7 @@ export default function Login() {
     } finally { setBusy(false); }
   };
   const [asked, setAsked] = useState(false); const [checking, setChecking] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<{ version: string; url: string; notes: string } | null>(null);
   /** Works before login, so a phone stuck on an old version can still get the new one. */
   const update = async () => {
     if (checking) return; setChecking(true);
@@ -44,7 +45,7 @@ export default function Login() {
       if (r.kind === 'updating') { notify(`Updating to v${r.version}…`); return; }
       if (r.kind === 'error') { notify(r.message); return; }
       if (r.kind === 'current') { notify(`You're up to date (v${APP_VERSION}).`); return; }
-      if (window.confirm(`Version ${r.info.version} is ready. Download it now? When the download finishes, open the file and tap Install (your data stays).`)) openUrl(r.info.url);
+      setUpdateInfo({ version: r.info.version, url: r.info.url, notes: r.info.notes || '' });
     } catch (e: any) { notify('Update check failed: ' + (e.message || 'try again')); } finally { setChecking(false); }
   };
   /** Reset button: asks the Admin for a temporary password. The Admin sends it to the member (message / WhatsApp). */
@@ -68,6 +69,17 @@ export default function Login() {
         {toast && <p className="center muted">{toast}</p>}
         <footer>{DEVELOPER_CREDIT}</footer>
       </div>
+      {updateInfo && <div className="update-modal-back" role="dialog" aria-modal="true" aria-labelledby="update-title">
+        <div className="update-modal">
+          <button className="update-modal-close" aria-label="Close update notice" onClick={() => setUpdateInfo(null)}><X size={22}/></button>
+          <div className="update-modal-icon"><RefreshCw size={34}/></div>
+          <h2 id="update-title">New System Update Available</h2>
+          <p>A newer version of Paluwagan is available. For the best experience, please update now.</p>
+          <div className="update-version-row"><div><small>Current Version</small><strong>v{APP_VERSION}</strong></div><span/><div><small>Latest Version</small><strong className="latest-version">v{updateInfo.version}</strong></div></div>
+          {updateInfo.notes && <div className="update-notes">{updateInfo.notes}</div>}
+          <button className="update-now-button" onClick={() => { const url = updateInfo.url; setUpdateInfo(null); openUrl(url); }}><Download size={20}/> Update Now</button>
+        </div>
+      </div>}
     </section>
   );
 }
