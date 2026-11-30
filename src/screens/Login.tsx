@@ -95,7 +95,7 @@ export default function Login() {
       {updateInfo && <div className="update-modal-back" role="dialog" aria-modal="true" aria-labelledby="update-title">
         <div className="update-modal">
           <button className="update-modal-close" aria-label="Close update notice" onClick={() => setUpdateInfo(null)}><X size={22}/></button>
-          <div className="update-modal-icon"><RefreshCw size={34}/></div>
+          <div className="update-modal-icon update-refresh-animated"><RefreshCw size={34}/></div>
           <h2 id="update-title">New System Update Available</h2>
           <p>A newer version of Paluwagan is available. For the best experience, please update now.</p>
           <div className="update-version-row"><div><small>Current Version</small><strong>v{APP_VERSION}</strong></div><span/><div><small>Latest Version</small><strong className="latest-version">v{updateInfo.version}</strong></div></div>
