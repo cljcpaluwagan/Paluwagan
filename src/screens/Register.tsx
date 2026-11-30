@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { UserRound, Phone as PhoneIcon, LockKeyhole } from 'lucide-react';
 import logo from '../assets/logo.png';
 import { useApp } from '../state/AppContext';
-import { DEMO_MODE } from '../config';
-import { demoRegister } from '../data/demoRepo';
 import { currentUser, signUp } from '../data/supabaseRepo';
 import { clean, passwordIssues, validName } from '../lib/validate';
 import { loginId, normalizeMobile } from '../lib/login';
@@ -21,7 +19,6 @@ export default function Register() {
     if (f.pw !== f.pw2) return setErr('The two passwords do not match.');
     setErr(''); setBusy(true);
     try {
-      if (DEMO_MODE) { demoRegister({ name, phone: mobile, email }); setDone('Demo registration sent. Log in as Admin or Cashier, then open Settings → Members to approve it.'); return; }
       const r = await signUp({ email, password: f.pw, name, phone: mobile });
       if (!r.needsConfirm) { await login(await currentUser()); return; }
       setDone('Registration sent. The Admin or Cashier will approve your membership, then log in with your mobile number and password.');

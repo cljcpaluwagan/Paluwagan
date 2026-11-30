@@ -1,8 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Snapshot, User } from '../types';
 import type { Repo } from '../data/repo';
-import { DEMO_MODE, IDLE_MINUTES } from '../config';
-import { makeDemoRepo, DEMO_USERS, getDemoUser } from '../data/demoRepo';
+import { IDLE_MINUTES } from '../config';
 import { currentUser, makeSupabaseRepo, signOut } from '../data/supabaseRepo';
 import { todayISO } from '../lib/dates';
 import { Capacitor } from '@capacitor/core';
@@ -51,25 +50,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [notify]);
 
   const login = useCallback(async (u: User) => {
-    repo.current = DEMO_MODE ? makeDemoRepo(u) : makeSupabaseRepo(u);
+    repo.current = makeSupabaseRepo(u);
     lastActive.current = Date.now();
     setUser(u); setStack([u.approved ? 'home' : 'pending']);
-    if (DEMO_MODE) try { localStorage.setItem('paluwagan-demo-user', u.id); } catch { /* ignore */ }
     if (u.approved) await reload();     // a member who is not approved yet gets no data at all (the database refuses it too)
   }, [reload]);
   const logout = useCallback(async () => {
-    try { if (!DEMO_MODE) await signOut(); } catch { /* offline: still clear this device */ }
-    try { localStorage.removeItem('paluwagan-demo-user'); localStorage.removeItem(NAVKEY); } catch { /* ignore */ }
+    try { await signOut(); } catch { /* offline: still clear this device */ }
+    try { localStorage.removeItem(NAVKEY); } catch { /* ignore */ }
     repo.current = null; setUser(null); setSnap(null); setStack(['login']);
   }, []);
   /** Re-reads the account (name, role, approval) from the server. Moves a member from "waiting" to the app once approved. */
   const refreshUser = useCallback(async () => {
     if (!user) return null;
     try {
-      const u = DEMO_MODE ? getDemoUser(user.id) : await currentUser();
+      const u = await currentUser();
       if (!u) return null;
       setUser(u);
-      if ((u.approved && !user.approved) || u.role !== user.role) { repo.current = DEMO_MODE ? makeDemoRepo(u) : makeSupabaseRepo(u); setStack(['home']); await reload(); }   // approved, or the role changed (turn over): start again at Home with the new role
+      if ((u.approved && !user.approved) || u.role !== user.role) { repo.current = makeSupabaseRepo(u); setStack(['home']); await reload(); }   // approved, or the role changed (turn over): start again at Home with the new role
       return u;
     } catch { return null; }
   }, [user, reload]);
@@ -77,9 +75,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { // restore session
     (async () => {
       try {
-        let u: User | null = null;
-        if (DEMO_MODE) { const id = localStorage.getItem('paluwagan-demo-user'); u = id ? getDemoUser(id) : null; }
-        else u = await currentUser();
+        const u: User | null = await currentUser();
         if (!u) return;
         const saved = readNav(); await login(u);
         if (u.approved && saved.length) setStack(saved);   // back to the last screen / tab that was open
@@ -88,7 +84,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [login]);
   /** Someone else may have changed this account (Admin gave a new role, or a temporary password). Pick that up without a new login. */
   const syncUser = useCallback(async () => {
-    const cur = userRef.current; if (DEMO_MODE || !cur || !cur.approved) return;
+    const cur = userRef.current; if (!cur || !cur.approved) return;
     try {
       const u = await currentUser(); if (u.id !== cur.id) return;
       if (u.role !== cur.role || u.memberId !== cur.memberId || !!u.mustChange !== !!cur.mustChange) {

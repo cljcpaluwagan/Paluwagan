@@ -1,4 +1,4 @@
-// Pure payout-cycle rules. No UI, no database. Used by the demo repo and by the screens; mirrored by the SQL functions.
+// Pure payout-cycle rules. No UI, no database. Used by the screens; mirrored by the SQL functions.
 import type { Cycle, CycleStatus, Payout, ScheduleCfg, Slot, SlotStatus, Contribution } from '../types.ts';
 import { addDays, addMonths, monthIndex, monthOf, payoutDate } from './dates.ts';
 

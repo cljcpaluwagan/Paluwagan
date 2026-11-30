@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { applyTheme, getTheme, Theme } from '../lib/theme';
-import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, RotateCcw, Archive, ArrowRightLeft, Share2, KeyRound } from 'lucide-react';
+import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, Archive, ArrowRightLeft, Share2, KeyRound } from 'lucide-react';
 import { Phone, Card } from '../components/Phone';
 import logo from '../assets/logo.png';
 import { useApp, Screen } from '../state/AppContext';
 import { can } from '../lib/permissions';
-import { APP_VERSION, DEMO_MODE, DEVELOPER_CREDIT } from '../config';
-import { resetDemo } from '../data/demoRepo';
+import { APP_VERSION, DEVELOPER_CREDIT } from '../config';
 import { checkForUpdate, openUrl } from '../lib/updateCheck';
 import { applyLiveUpdate } from '../lib/liveUpdate';
 import { inviteMessage, shareText } from '../lib/share';
@@ -39,7 +38,6 @@ export default function Settings() {
     [CalendarCog, 'My Payout Schedule', () => go('schedule'), !staff],
     [Bell, 'Notification Settings', () => notify(`Reminders are set per cycle in Payout Settings.`), true],
     [Smartphone, `App Version v${APP_VERSION} · Check for updates`, update, true],
-    [RotateCcw, 'Reset demo data', () => { if (window.confirm('Erase the demo data and start over?')) { resetDemo(); window.location.reload(); } }, DEMO_MODE],
     [Info, 'About Application', () => notify(`Paluwagan v${APP_VERSION} · ${DEVELOPER_CREDIT}`), true],
   ];
   return (

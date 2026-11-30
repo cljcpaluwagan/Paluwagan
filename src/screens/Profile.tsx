@@ -3,7 +3,7 @@ import { shownEmail } from '../lib/login';
 import { Phone, Card, Pill } from '../components/Phone';
 import { useApp } from '../state/AppContext';
 import { Btn, Field, Title } from '../components/ui';
-import { DEMO_MODE, IDLE_MINUTES } from '../config';
+import { IDLE_MINUTES } from '../config';
 import { changePassword } from '../data/supabaseRepo';
 import { clean, passwordIssues, validName, validPhone } from '../lib/validate';
 
@@ -33,7 +33,7 @@ export default function Profile() {
         <Btn onClick={save}>Save profile</Btn>
         <small className="muted">Your role and membership can only be changed by an Admin.</small>
       </Card>
-      {!DEMO_MODE && <><Title>Change password</Title><Card className="form">
+      <><Title>Change password</Title><Card className="form">
         <Field label="New password (8+ characters, letters and a number)"><input type="password" autoComplete="new-password" value={pw} maxLength={72} onChange={e => setPw(e.target.value)} /></Field>
         <Field label="Repeat new password"><input type="password" autoComplete="new-password" value={pw2} maxLength={72} onChange={e => setPw2(e.target.value)} /></Field>
         <Btn onClick={newPassword}>Change password</Btn></Card></>}

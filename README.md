@@ -73,7 +73,7 @@ If the **Admin** forgets their own password, another Admin gives one, or reset i
 Admin and Cashier can start a message to each other and to any member with an account. Members write to the Admin; Admin switch **Users & Roles → Let members also write to the Cashier** adds the Cashier. All enforced in the database.
 
 ## Real mode and member logins (migration 012)
-* The app no longer opens demo data. A build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` shows "Not connected", and the GitHub build stops with a clear error until the secrets are set.
+* The app is live only: there is no demo data. A build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` opens the "Connect to the database" screen, and the GitHub build prints a warning until the secrets are set.
 * Run `supabase/migrations/012_member_logins.sql` after 011.
 * **Settings → Member logins**: for every member, create a login (username = mobile number + temporary password), change the username, give a new temporary password, or delete the login (the member and history stay). Each new login must choose its own password at first sign-in.
 * **Turn over / Appoint** lists all active members; those without a login are greyed out until you create one.

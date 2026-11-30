@@ -14,7 +14,5 @@ export const LOGIN_DOMAIN: string = import.meta.env.VITE_LOGIN_DOMAIN || 'paluwa
 export const DOWNLOAD_URL: string = import.meta.env.VITE_DOWNLOAD_URL || '';
 export const IOS_URL: string = import.meta.env.VITE_IOS_URL || '';
 export const IDLE_MINUTES = 10;   // automatic sign-out when nobody touches the app
-const NO_KEYS = !SUPABASE_URL || !SUPABASE_ANON_KEY;
-/** With a key (connection.ts or GitHub secrets) the app is REAL. With no key it opens the offline demo, with no screen asking for anything. */
-export const DEMO_MODE = NO_KEYS;
-export const NOT_CONNECTED = false;
+/** The app is always live. Without a database key (GitHub secrets or connection.ts) it shows the "Connect to the database" screen instead of opening any sample data. */
+export const NOT_CONNECTED = !SUPABASE_URL || !SUPABASE_ANON_KEY;
