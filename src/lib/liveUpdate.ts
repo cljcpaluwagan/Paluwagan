@@ -15,7 +15,7 @@ export async function applyLiveUpdate(immediate: boolean): Promise<string | null
   const { release: r } = await fetchRelease();
   if (!r || r.build <= APP_BUILD || !r.zipUrl || needsNative(r) || (!immediate && pending === r.version)) return null;
   const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
-  const bundle = await CapacitorUpdater.download({ url: r.zipUrl, version: r.version });
+  const bundle = await CapacitorUpdater.download({ url: r.zipUrl, version: r.version, checksum: r.zipSha });
   if (immediate) await CapacitorUpdater.set(bundle);
   else { await CapacitorUpdater.next(bundle); pending = r.version; pendingBundle = bundle; }
   return r.version;
