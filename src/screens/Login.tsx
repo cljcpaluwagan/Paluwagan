@@ -44,7 +44,7 @@ export default function Login() {
       if (r.kind === 'updating') { notify(`Updating to v${r.version}…`); return; }
       if (r.kind === 'error') { notify(r.message); return; }
       if (r.kind === 'current') { notify(`You're up to date (v${APP_VERSION}).`); return; }
-      if (window.confirm(`Version ${r.info.version} is ready. Download it now?`)) openUrl(r.info.url);
+      if (window.confirm(`Version ${r.info.version} is ready. Download it now? When the download finishes, open the file and tap Install (your data stays).`)) openUrl(r.info.url);
     } catch (e: any) { notify('Update check failed: ' + (e.message || 'try again')); } finally { setChecking(false); }
   };
   /** Reset button: asks the Admin for a temporary password. The Admin sends it to the member (message / WhatsApp). */

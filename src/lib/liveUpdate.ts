@@ -38,7 +38,10 @@ export async function checkNow(): Promise<UpdateResult> {
   const native = Capacitor.isNativePlatform();
   if (!native) return { kind: 'current' };   // the website itself is always the newest
   if (!needsNative(r)) {
-    try { const v = await applyLiveUpdate(true); if (v) return { kind: 'updating', version: v }; } catch (e: any) { return { kind: 'error', message: 'Could not install the update: ' + (e?.message || 'try again') }; }
+    try { const v = await applyLiveUpdate(true); if (v) return { kind: 'updating', version: v }; } catch (e: any) {   // the small web update could not be downloaded (weak network, blocked address ...): fall back to the full APK, which the phone installs over the old app
+      if (Capacitor.getPlatform() !== 'ios' && r.apkUrl) return { kind: 'apk', info: { build: r.build, version: r.version, url: r.apkUrl, notes: r.notes } };
+      return { kind: 'error', message: 'Could not install the update: ' + (e?.message || 'try again') };
+    }
     return { kind: 'error', message: 'Version ' + r.version + ' is out but could not be installed. Try again.' };
   }
   const url = Capacitor.getPlatform() === 'ios' ? (IOS_URL || WEB_URL) : r.apkUrl;
