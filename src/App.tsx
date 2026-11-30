@@ -1,7 +1,5 @@
 import React, { useEffect } from 'react';
 import { APP_VERSION, NOT_CONNECTED } from './config';
-import { DEFAULT_SUPABASE_URL } from './connection';
-import { applyLiveUpdate } from './lib/liveUpdate'; import { checkForUpdate, openUrl } from './lib/updateCheck';
 import { liveUpdateReady } from './lib/liveUpdate';
 import { AppProvider, useApp, Screen } from './state/AppContext';
 import UpdateBanner from './components/UpdateBanner';
@@ -22,24 +20,10 @@ function Shell() {
   return <div className="app"><UpdateBanner /><div className="preview-stage">{loading ? <div className="phone"><p className="center muted" style={{ margin: 'auto' }}>Loading…</p></div> : <S />}</div></div>;
 }
 function NotConnected() {
-  const [url, setUrl] = React.useState(DEFAULT_SUPABASE_URL); const [key, setKey] = React.useState(''); const [err, setErr] = React.useState('');
-  const save = () => {
-    const u = url.trim().replace(/\/+$/, ''), k = key.trim().replace(/\s+/g, '');
-    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u)) return setErr('The address must look like https://xxxx.supabase.co');
-    if (/service_role|^sb_secret_/i.test(k)) return setErr('That is a SECRET key. Use the anon key (eyJ…) or the publishable key (sb_publishable_…).');
-    if (!(/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(k) || /^sb_publishable_[\w-]{20,}$/.test(k))) return setErr('That key looks incomplete. Copy the whole publishable key (sb_publishable_…) or the anon key (eyJ…).');
-    try { localStorage.setItem('paluwagan-connection', JSON.stringify({ url: u, key: k })); } catch { return setErr('Could not save on this phone.'); }
-    window.location.reload();
-  };
-  return <div className="app"><div className="preview-stage"><section className="phone login"><div className="login-form scroll" style={{ margin: 'auto 14px', padding: 18 }}>
-    <b className="select-role">Connect to the database</b>
-    <p className="center">Paste the two values from Supabase → Project Settings. This is saved only on this phone.</p>
-    <label><input placeholder="Project URL  https://xxxx.supabase.co" autoCapitalize="none" autoCorrect="off" value={url} onChange={e => setUrl(e.target.value)} /></label>
-    <label><input placeholder="Publishable key (sb_publishable_…) or anon key (eyJ…)" autoCapitalize="none" autoCorrect="off" value={key} onChange={e => setKey(e.target.value)} /></label>
-    {err && <p className="err">{err}</p>}
-    <button onClick={save}>Save and connect</button>
+  return <div className="app"><div className="preview-stage"><section className="phone login"><div className="login-form" style={{ margin: 'auto 14px', padding: 18 }}>
+    <b className="select-role">Not connected</b>
+    <p className="center">This build has no database settings. Please install the latest version from your Admin.</p>
     <p className="center muted">App version: v{APP_VERSION}</p>
-    <button onClick={async () => { try { const v = await applyLiveUpdate(true); if (v) return; const u = await checkForUpdate(); if (u) { if (window.confirm(`Version ${u.version} is ready. Download it now?`)) openUrl(u.url); } else alert('No newer build found.'); } catch (e: any) { alert('Update check failed: ' + (e.message || 'try again')); } }}>Check for updates</button>
   </div></section></div></div>;
 }
 export default function App() { if (NOT_CONNECTED) return <NotConnected />; return <AppProvider><Shell /></AppProvider>; }
