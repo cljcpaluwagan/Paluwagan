@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { APP_VERSION, NOT_CONNECTED } from './config';
+import { DEFAULT_SUPABASE_URL } from './connection';
 import { applyLiveUpdate } from './lib/liveUpdate'; import { checkForUpdate, openUrl } from './lib/updateCheck';
 import { liveUpdateReady } from './lib/liveUpdate';
 import { AppProvider, useApp, Screen } from './state/AppContext';
@@ -21,7 +22,7 @@ function Shell() {
   return <div className="app"><UpdateBanner /><div className="preview-stage">{loading ? <div className="phone"><p className="center muted" style={{ margin: 'auto' }}>Loading…</p></div> : <S />}</div></div>;
 }
 function NotConnected() {
-  const [url, setUrl] = React.useState(''); const [key, setKey] = React.useState(''); const [err, setErr] = React.useState('');
+  const [url, setUrl] = React.useState(DEFAULT_SUPABASE_URL); const [key, setKey] = React.useState(''); const [err, setErr] = React.useState('');
   const save = () => {
     const u = url.trim().replace(/\/+$/, ''), k = key.trim().replace(/\s+/g, '');
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u)) return setErr('The address must look like https://xxxx.supabase.co');
