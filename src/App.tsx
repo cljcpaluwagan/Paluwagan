@@ -18,7 +18,7 @@ function Shell() {
   useEffect(() => { liveUpdateReady(); }, []);
   const S: React.ComponentType = user?.mustChange ? ChangePassword : !user ? (screen === 'register' ? Register : Login) : !user.approved ? Pending : SCREENS[screen];   // not signed in or not approved: nothing else is reachable
   const loading = !!user && user.approved && !snap;
-  return <div className="app"><UpdateBanner /><div className="preview-stage">{loading ? <div className="phone"><p className="center muted" style={{ margin: 'auto' }}>Loading…</p></div> : <S />}</div></div>;
+  return <div className="app"><UpdateBanner /><div className="preview-stage">{loading ? <div className="phone app-loading"><div className="loading-content"><span className="loading-spinner" aria-hidden="true"/><b>Loading...</b><small>Please wait a moment</small></div></div> : <S />}</div></div>;
 }
 function NotConnected() {
   return <div className="app"><div className="preview-stage"><section className="phone login"><div className="login-form" style={{ margin: 'auto 14px', padding: 18 }}>
