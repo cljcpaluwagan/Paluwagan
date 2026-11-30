@@ -244,3 +244,12 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .login-form.login-main footer{margin-top:auto;padding:14px 0 10px}
 /* success card: only as tall as its message */
 .login-form.reg-done{flex:0 0 auto;overflow:visible;padding:14px 16px 16px}
+
+/* login (blue theme): all text white so it reads clearly on the blue background */
+.login-form input,.login-form label,.login-form b,.login-form small,.login-form a,.login-form .or,.login-form footer,.login-form .muted,.login-form p,.login-form p.center,.login-form .center{color:#fff}
+.login-form svg{color:#fff}
+.login-form input::placeholder{color:rgba(255,255,255,.85);opacity:1}
+.login-form .err{color:#ffd0d0}
+[data-theme="light"] .login-form input,[data-theme="light"] .login-form label,[data-theme="light"] .login-form b,[data-theme="light"] .login-form small,[data-theme="light"] .login-form a,[data-theme="light"] .login-form .or,[data-theme="light"] .login-form footer,[data-theme="light"] .login-form .muted,[data-theme="light"] .login-form p{color:#10244a}
+[data-theme="light"] .login-form svg{color:#0a65d8}
+[data-theme="light"] .login-form input::placeholder{color:#5d7399}

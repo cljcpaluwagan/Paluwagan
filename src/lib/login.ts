@@ -5,10 +5,11 @@ export function normalizeMobile(p: string): string | null {
   let d = p.replace(/[^\d+]/g, '').replace(/^\+/, ''); if (/^639\d{9}$/.test(d)) d = '0' + d.slice(2);
   return /^09\d{9}$/.test(d) ? d : null;
 }
-/** What Supabase signs in with: a mobile number becomes a private address; a real email (older accounts) is used as typed. null = neither. */
+/** What Supabase signs in with: a username or mobile number becomes a private address; a real email (older accounts) is used as typed. null = neither. */
 export function loginId(input: string): string | null {
   const s = input.trim(); if (s.includes('@')) return /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(s) ? s.toLowerCase() : null;
-  const m = normalizeMobile(s); return m ? `${m}@${LOGIN_DOMAIN}` : null;
+  const m = normalizeMobile(s); if (m) return `${m}@${LOGIN_DOMAIN}`;
+  return /^[a-z0-9][a-z0-9._-]{1,31}$/i.test(s) ? `${s.toLowerCase()}@${LOGIN_DOMAIN}` : null;   // a plain username (letters, numbers . _ -)
 }
 /** The username to show for an account: the mobile number (hidden address stripped), else the real email, else the phone. */
 export const usernameOf = (p: { email?: string | null; phone?: string | null }) => (p.email && p.email.toLowerCase().endsWith('@' + LOGIN_DOMAIN) ? p.email.split('@')[0] : p.email || p.phone || '—');

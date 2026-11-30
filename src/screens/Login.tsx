@@ -19,7 +19,7 @@ export default function Login() {
   const submit = async () => {
     if (busy) return;
     if (remainingSeconds(lock, Date.now()) > 0) return;
-    if (!loginId(email) || !pw) { notify('Enter your mobile number and password.'); return; }
+    if (!loginId(email) || !pw) { notify('Enter your username and password.'); return; }
     setBusy(true);
     try {
       const u = await signIn(loginId(email)!, pw);
@@ -43,7 +43,7 @@ export default function Login() {
   };
   /** Reset button: asks the Admin for a temporary password. The Admin sends it to the member (message / WhatsApp). */
   const forgot = async () => {
-    const id = loginId(email); if (!id) { notify('Type your mobile number above first, then tap Request password reset.'); return; }
+    const id = loginId(email); if (!id) { notify('Type your username above first, then tap Request password reset.'); return; }
     setBusy(true);
     try { await requestPasswordReset(id); setAsked(true); notify('Request sent to the Admin. They will send you a temporary password.'); }
     catch { notify('Could not send the request. Check your internet and try again.'); } finally { setBusy(false); }
@@ -52,7 +52,7 @@ export default function Login() {
     <section className="phone login" style={brand.bg ? { backgroundImage: `linear-gradient(rgba(3,10,35,.55),rgba(3,10,35,.74)), url(${brand.bg})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
       <div className="login-hero"><img className="login-logo" src={brand.logo || logo} alt="Paluwagan" /></div>
       <div className="login-form login-main">
-        <label><UserRound /><input type="text" inputMode="tel" autoComplete="username" autoCapitalize="none" placeholder="Mobile number" value={email} onChange={e => setEmail(e.target.value)} /></label>
+        <label><UserRound /><input type="text" inputMode="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Username" value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label><LockKeyhole /><input type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} /><Eye className="eye" onClick={() => setShow(!show)} /></label>
         <a onClick={forgot}>{asked ? 'Request sent ✓ The Admin will give you a temporary password' : 'Forgot Password? Request reset'}</a>
         <button onClick={submit} disabled={busy || wait > 0}>{wait > 0 ? `Too many tries. Wait ${wait}s` : busy ? 'Please wait…' : 'Login'}</button>
