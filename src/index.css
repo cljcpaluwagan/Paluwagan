@@ -301,11 +301,27 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .update-version-row{width:100%;display:flex;align-items:center;justify-content:space-around;gap:10px;border:1px solid rgba(91,191,255,.75);border-radius:15px;background:rgba(2,18,66,.35);padding:12px 8px}.update-version-row div{display:flex;flex:1;flex-direction:column;gap:4px}.update-version-row small{font-size:12px;color:#d7e8ff}.update-version-row strong{font-size:18px;color:#fff}.update-version-row .latest-version{color:#ffe42e}.update-version-row>span{width:1px;height:36px;background:rgba(120,195,255,.65)}.update-notes{width:100%;max-height:100px;overflow:auto;text-align:left;font-size:12px;color:#dcecff;white-space:pre-wrap}
 .update-now-button{width:100%;height:46px;min-height:46px;max-height:46px;flex:none;border-radius:15px;border:1px solid #48dcff;background:linear-gradient(100deg,#08b8f3,#0874ed 65%,#1453d8);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;margin-top:2px;box-shadow:0 5px 16px rgba(0,102,255,.24);cursor:pointer}
 @media(max-width:380px){.update-modal{padding:22px 16px 18px}.update-modal h2{font-size:19px}.update-now-button{height:44px;min-height:44px;max-height:44px}}
-/* Approved system-update progress UI */
-.update-progress-modal{gap:14px}
-.update-progress-icon{animation:update-spin 1.6s linear infinite}
-.update-progress-track{width:100%;height:14px;border-radius:999px;overflow:hidden;background:rgba(3,15,60,.7);border:1px solid rgba(82,197,255,.8);box-shadow:inset 0 2px 5px rgba(0,0,0,.25)}
-.update-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#05c7ff,#0876ff,#21d8ff);box-shadow:0 0 12px rgba(0,198,255,.55);transition:width .25s ease}
-.update-progress-percent{font-size:21px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
-.update-progress-message{font-size:13px!important;color:#d7e9ff!important}
-@keyframes update-spin{to{transform:rotate(360deg)}}
+
+
+/* Approved login UI refresh — presentation only; all auth/update handlers unchanged */
+.login{background:linear-gradient(160deg,#03102e 0%,#063575 48%,#0758b4 78%,#031b49 100%);}
+.login-hero{height:34%;min-height:190px;flex:0 0 34%;display:flex;align-items:center;justify-content:center;padding:12px 0 0;background:radial-gradient(circle at 50% 45%,rgba(95,190,255,.32),transparent 66%);}
+.login-logo{width:min(58vw,220px);max-height:100%;object-fit:contain;}
+.login-content{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;padding:0 14px 8px;}
+.login-form.login-main{margin:0;border-radius:25px;padding:16px 16px 14px;flex:0 0 auto;display:flex;flex-direction:column;gap:0;background:rgba(8,28,78,.54);border:1px solid rgba(153,210,255,.45);box-shadow:0 14px 32px rgba(0,8,35,.28),inset 0 1px 0 rgba(255,255,255,.13);}
+.login-form.login-main label{height:47px;min-height:47px;border-radius:13px;margin:0 0 10px;padding:0 12px;gap:10px;background:rgba(255,255,255,.12);border:1px solid rgba(176,216,255,.28);}
+.login-form.login-main label svg{width:19px;height:19px;flex:none;color:#d4eaff;}
+.login-form.login-main input{font-size:15px;color:#fff;}
+.login-form.login-main input::placeholder{color:rgba(235,246,255,.82);}
+.login-form.login-main a{font-size:12px;margin:7px 0 9px;line-height:1.35;text-align:center;}
+.login-form.login-main .login-primary{width:100%;height:43px;min-height:43px;max-height:43px;margin:5px 0 2px;border-radius:13px;border:1px solid rgba(90,220,255,.65);background:linear-gradient(100deg,#0bb8ef,#0878ed 65%,#1657dc);font-size:16px;font-weight:750;box-shadow:0 5px 14px rgba(0,105,255,.22);}
+.login-form.login-main .login-update-link{display:inline-flex;align-self:center;align-items:center;justify-content:center;width:auto;min-height:29px;padding:5px 12px;margin:7px 0 1px;border-radius:9px;border:1px solid rgba(170,215,255,.25);background:rgba(255,255,255,.07);font-size:11px;font-weight:600;text-decoration:none;}
+.login-form.login-main .login-dl{margin:5px 0;}
+.login-developer-footer{margin-top:auto;padding:13px 4px 5px;text-align:center;color:rgba(225,241,255,.76);font-size:11px;line-height:1.35;flex:none;}
+@media(max-height:700px){.login-hero{height:30%;flex-basis:30%;min-height:155px}.login-form.login-main{padding:12px 14px}.login-form.login-main label{height:43px;min-height:43px;margin-bottom:8px}.login-developer-footer{padding-top:8px}}
+[data-theme="light"] .login-form.login-main{background:rgba(255,255,255,.55);color:#10244a;border-color:rgba(255,255,255,.88)}
+[data-theme="light"] .login-form.login-main label{background:rgba(255,255,255,.76);border-color:rgba(255,255,255,.95)}
+[data-theme="light"] .login-form.login-main input,[data-theme="light"] .login-form.login-main label,[data-theme="light"] .login-form.login-main a{color:#10244a}
+[data-theme="light"] .login-form.login-main input::placeholder{color:#587096}
+[data-theme="light"] .login-form.login-main label svg{color:#0a65d8}
+[data-theme="light"] .login-developer-footer{color:#214a80}
