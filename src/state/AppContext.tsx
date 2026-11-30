@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type { Snapshot, User } from '../types';
 import type { Repo } from '../data/repo';
 import { IDLE_MINUTES } from '../config';
-import { currentUser, makeSupabaseRepo, signOut } from '../data/supabaseRepo';
+import { currentUser, makeSupabaseRepo, markSignedIn, signOut, supabase, wasSignedOut, wipeSession } from '../data/supabaseRepo';
 import { todayISO } from '../lib/dates';
 import { Capacitor } from '@capacitor/core';
 
@@ -50,6 +50,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [notify]);
 
   const login = useCallback(async (u: User) => {
+    markSignedIn();
     repo.current = makeSupabaseRepo(u);
     lastActive.current = Date.now();
     setUser(u); setStack([u.approved ? 'home' : 'pending']);
@@ -75,6 +76,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { // restore session
     (async () => {
       try {
+        if (wasSignedOut()) { wipeSession(); try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* ignore */ } return; }   // the person logged out: never sign back in by itself
         const u: User | null = await currentUser();
         if (!u) return;
         const saved = readNav(); await login(u);

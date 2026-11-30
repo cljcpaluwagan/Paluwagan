@@ -30,7 +30,17 @@ export async function changeMyUsername(name: string) {
 }
 /** Works before login. Asks the Admin for a temporary password. Always looks the same whether or not the number has an account. */
 export async function requestPasswordReset(login: string) { await supabase.rpc('request_password_reset', { p_login: login.trim().toLowerCase() }); }
-export const signOut = () => supabase.auth.signOut();
+/** Logging out must really log out. supabase.auth.signOut() keeps the saved session when the network call fails (weak signal, offline),
+ *  so the app looked logged out but signed itself back in on the next start. We remember the logout and wipe the saved session ourselves. */
+const OUT_KEY = 'paluwagan.loggedOut';
+export function wipeSession() { try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ } try { Object.keys(sessionStorage).filter(k => k.startsWith('sb-')).forEach(k => sessionStorage.removeItem(k)); } catch { /* ignore */ } }
+export const wasSignedOut = () => { try { return localStorage.getItem(OUT_KEY) === '1'; } catch { return false; } };
+export const markSignedIn = () => { try { localStorage.removeItem(OUT_KEY); } catch { /* ignore */ } };
+export async function signOut() {
+  try { localStorage.setItem(OUT_KEY, '1'); } catch { /* ignore */ }
+  try { await Promise.race([supabase.auth.signOut(), new Promise(res => setTimeout(res, 4000))]); } catch { /* offline: wiped below */ }
+  wipeSession();
+}
 export async function currentUser(id?: string): Promise<User> {
   const au = (await supabase.auth.getUser()).data.user; const uid = id ?? au?.id; if (!uid) throw new Error('Not signed in');
   const p = ok(await supabase.from('profiles').select('id, full_name, phone, role, member_id, must_change_password').eq('id', uid).single());

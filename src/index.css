@@ -268,3 +268,11 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .month-chips button.on{background:#fff;color:#0a2a66;border-color:#fff}
 [data-theme="light"] .month-chips button{border-color:#c4d6f5;background:#eef4ff;color:#0a2a66}
 [data-theme="light"] .month-chips button.on{background:#1a5fd1;color:#fff;border-color:#1a5fd1}
+
+/* Login screen: bigger, easier to read text */
+.login-form input{font-size:17px}
+.login-form a,.login-form a.link{font-size:15px}
+.login-form button{font-size:18px}
+.login-form p.center{font-size:15px;line-height:1.5}
+.login-form footer{font-size:13px}
+.login-form .err,.err{font-size:14px}
