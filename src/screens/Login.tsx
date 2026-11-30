@@ -99,7 +99,6 @@ export default function Login() {
           <h2 id="update-title">New System Update Available</h2>
           <p>A newer version of Paluwagan is available. For the best experience, please update now.</p>
           <div className="update-version-row"><div><small>Current Version</small><strong>v{APP_VERSION}</strong></div><span/><div><small>Latest Version</small><strong className="latest-version">v{updateInfo.version}</strong></div></div>
-          {updateInfo.notes && <div className="update-notes">{updateInfo.notes}</div>}
           <button className="update-now-button" onClick={() => { setUpdateInfo(null); startUpdate(); }}><Download size={20}/> Update Now</button>
         </div>
       </div>}
