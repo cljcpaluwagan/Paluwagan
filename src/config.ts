@@ -15,6 +15,6 @@ export const DOWNLOAD_URL: string = import.meta.env.VITE_DOWNLOAD_URL || '';
 export const IOS_URL: string = import.meta.env.VITE_IOS_URL || '';
 export const IDLE_MINUTES = 10;   // automatic sign-out when nobody touches the app
 const NO_KEYS = !SUPABASE_URL || !SUPABASE_ANON_KEY;
-/** The app is REAL: it never falls back to fake demo data. Without the Supabase keys it shows a "not connected" screen. (Developers can still test offline with VITE_ALLOW_DEMO=1.) */
-export const DEMO_MODE = NO_KEYS && import.meta.env.VITE_ALLOW_DEMO === '1';
-export const NOT_CONNECTED = NO_KEYS && !DEMO_MODE;
+/** With a key (connection.ts or GitHub secrets) the app is REAL. With no key it opens the offline demo, with no screen asking for anything. */
+export const DEMO_MODE = NO_KEYS;
+export const NOT_CONNECTED = false;
