@@ -4,7 +4,7 @@ import logo from '../assets/logo.png';
 import { useApp } from '../state/AppContext';
 import { APP_VERSION, DEVELOPER_CREDIT } from '../config';
 import { applyPendingNow, checkNow } from '../lib/liveUpdate';
-import { openUrl } from '../lib/updateCheck';
+import { openUrl, fetchRelease } from '../lib/updateCheck';
 import { downloadLinks } from '../lib/share';
 import { Capacitor } from '@capacitor/core';
 import { Download, X, RefreshCw } from 'lucide-react';
@@ -21,6 +21,15 @@ export default function Login() {
   useEffect(() => { if (wait <= 0) return; const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, [wait]);
 
   useEffect(() => { applyPendingNow(); }, []);   // an update downloaded in the background is switched on here, before anyone logs in
+  // Automatically detect a newer release on app startup and open the update notice.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    fetchRelease().then(({ release }) => {
+      if (active && release && release.build > APP_BUILD) setUpdateInfo({ version: release.version, url: release.apkUrl, notes: release.notes || '' });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const submit = async () => {
     if (busy) return;
     if (remainingSeconds(lock, Date.now()) > 0) return;
@@ -47,6 +56,18 @@ export default function Login() {
       if (r.kind === 'current') { notify(`You're up to date (v${APP_VERSION}).`); return; }
       setUpdateInfo({ version: r.info.version, url: r.info.url, notes: r.info.notes || '' });
     } catch (e: any) { notify('Update check failed: ' + (e.message || 'try again')); } finally { setChecking(false); }
+  };
+  /** Update Now: use the existing live-update path first; if an APK is required, open its release download. */
+  const startUpdate = async () => {
+    if (checking) return; setChecking(true);
+    try {
+      const r = await checkNow();
+      if (r.kind === 'updating') { notify(`Updating to v${r.version}…`); return; }
+      if (r.kind === 'error') { notify(r.message); return; }
+      if (r.kind === 'current') { notify(`You're up to date (v${APP_VERSION}).`); return; }
+      await openUrl(r.info.url);
+    } catch (e: any) { notify('Update failed: ' + (e.message || 'try again')); }
+    finally { setChecking(false); }
   };
   /** Reset button: asks the Admin for a temporary password. The Admin sends it to the member (message / WhatsApp). */
   const forgot = async () => {
@@ -77,7 +98,7 @@ export default function Login() {
           <p>A newer version of Paluwagan is available. For the best experience, please update now.</p>
           <div className="update-version-row"><div><small>Current Version</small><strong>v{APP_VERSION}</strong></div><span/><div><small>Latest Version</small><strong className="latest-version">v{updateInfo.version}</strong></div></div>
           {updateInfo.notes && <div className="update-notes">{updateInfo.notes}</div>}
-          <button className="update-now-button" onClick={() => { const url = updateInfo.url; setUpdateInfo(null); openUrl(url); }}><Download size={20}/> Update Now</button>
+          <button className="update-now-button" onClick={() => { setUpdateInfo(null); startUpdate(); }}><Download size={20}/> Update Now</button>
         </div>
       </div>}
     </section>
