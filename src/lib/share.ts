@@ -23,8 +23,7 @@ export function downloadLinks(): DownloadLinks {
 }
 export async function downloadLines(): Promise<string[]> {
   const l = downloadLinks(), out: string[] = [];
-  if (l.android) out.push(`${l.ios ? 'Android: ' : 'Download the app: '}${l.android}`);
-  if (l.ios) out.push(`iPhone${l.iosKind === 'web' ? ' (open in Safari, tap Share, then Add to Home Screen)' : ''}: ${l.ios}`);
+  if (l.android) out.push(`Download the app: ${l.android}`);
   return out;
 }
 

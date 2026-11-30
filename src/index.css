@@ -259,3 +259,12 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .login-dl{display:flex;flex-direction:column;gap:8px;margin:6px 0}
 .login-form .dl-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:11px;border-radius:14px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;text-decoration:none;font-size:14px}
 [data-theme="light"] .login-form .dl-btn{color:#0a2a66;background:rgba(255,255,255,.8)}
+
+/* Collection period: scrollable month chips instead of a dropdown */
+.period>div{min-width:0;flex:1}
+.month-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.month-chips::-webkit-scrollbar{display:none}
+.month-chips button{flex:none;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;border-radius:99px;padding:7px 15px;font-weight:700;font-size:13px;font-family:inherit;cursor:pointer}
+.month-chips button.on{background:#fff;color:#0a2a66;border-color:#fff}
+[data-theme="light"] .month-chips button{border-color:#c4d6f5;background:#eef4ff;color:#0a2a66}
+[data-theme="light"] .month-chips button.on{background:#1a5fd1;color:#fff;border-color:#1a5fd1}

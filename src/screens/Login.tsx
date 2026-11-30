@@ -64,7 +64,7 @@ export default function Login() {
         <button onClick={submit} disabled={busy || wait > 0}>{wait > 0 ? `Too many tries. Wait ${wait}s` : busy ? 'Please wait…' : 'Login'}</button>
         <a className="link" onClick={() => go('register')}>New here? Create an account</a>
         <a className="link" onClick={update}>{checking ? 'Checking…' : `Check for updates · v${APP_VERSION}`}</a>
-        {!Capacitor.isNativePlatform() && (dl.android || dl.ios) && <div className="login-dl">{dl.android && <a className="dl-btn" href={dl.android}><Download size={16} /> Download for Android</a>}{dl.ios && <a className="dl-btn" href={dl.ios} target="_blank" rel="noreferrer"><Download size={16} /> Get for iPhone</a>}</div>}
+        {!Capacitor.isNativePlatform() && dl.android && <div className="login-dl">{dl.android && <a className="dl-btn" href={dl.android}><Download size={16} /> Download for Android</a>}</div>}
         {toast && <p className="center muted">{toast}</p>}
         <footer>{DEVELOPER_CREDIT}</footer>
       </div>
