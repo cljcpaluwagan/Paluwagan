@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Users } from 'lucide-react';
 import { Phone, Card, Pill } from '../components/Phone';
@@ -13,8 +13,6 @@ export default function Collection() {
   const { user, snap, today, run, nameOf, go, notify } = useApp();
   const [period, setPeriod] = useState(monthOf(today));
   const [pay, setPay] = useState<null | { id: string; max: number }>(null); const [amt, setAmt] = useState(0); const [method, setMethod] = useState('Cash');
-  const chips = useRef<HTMLDivElement>(null);
-  useEffect(() => { chips.current?.querySelector<HTMLElement>('button.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [period]);
   if (!snap || !user) return null;
   const c = snap.cycle; const staff = can(user.role, 'contribution.confirm');
   if (!c) return <Phone title="Do Collection" active={1} back right="home"><Card><p className="muted">No payout cycle yet. An Admin must create one.</p></Card></Phone>;
@@ -44,7 +42,7 @@ export default function Collection() {
   return (
     <Phone title="Do Collection" active={1} back right="home">
       <Card className="period"><CalendarDays /><div><small>Collection Period</small>
-        <div className="month-chips" ref={chips} role="tablist" aria-label="Collection period">{months.map(m => <button key={m} type="button" role="tab" aria-selected={m === period} className={m === period ? 'on' : ''} onClick={() => setPeriod(m)}>{fmtMonth(m)}</button>)}</div></div></Card>
+        <div className="period-select-wrap"><select className="period-select" aria-label="Collection period" value={period} onChange={e => setPeriod(e.target.value)}>{months.map(m => <option key={m} value={m}>{fmtMonth(m)}</option>)}</select></div></div></Card>
       <Card className="progress-card"><Users /><div><small>Group Progress</small><b>{paid} / {total} Members</b><div className="progress"><i style={{ width: pct + '%' }} /></div></div><strong>{pct}%</strong></Card>
       <div className="member-list">{snap.eligible.map(id => { const m = snap.members.find(x => x.id === id); const p = paidOf(id); return (
         <div className="member" key={id} onClick={() => toggle(id)}>
