@@ -9,7 +9,7 @@ import { inviteMessage } from '../lib/share';
 import { usernameOf } from '../lib/login';
 import type { Member, Profile } from '../types';
 
-/** Admin: the username (mobile number) and temporary password of every member. Create, change, new temporary password, delete. */
+/** Admin: the username and temporary password of every member. Create, change, new temporary password, delete. */
 export default function Logins() {
   const { user, snap, run, notify } = useApp();
   const [list, setList] = useState<Profile[] | null>(null);
@@ -24,13 +24,13 @@ export default function Logins() {
   const show = async (name: string, username: string, password: string) => setTemp({ name, username, password, message: await inviteMessage({ name, mobile: username, tempPassword: password, groupTitle: snap.title }) });
 
   const create = async (m: Member) => {
-    const num = (mobile[m.id] ?? '').trim(); if (!num) return notify('Type the mobile number first. It is the username.');
+    const num = (mobile[m.id] ?? '').trim(); if (!num) return notify('Type the username first (a name like salyn, or a mobile number).');
     let pw = '';
     if (!await run(async r => { pw = await r.createLogin({ memberId: m.id, mobile: num }); })) return;
     setMobile({ ...mobile, [m.id]: '' }); await load(); await show(m.name, num, pw);
   };
   const edit = async (m: Member, p: Profile) => {
-    const n = window.prompt(`New username (mobile number) for ${m.name}`, usernameOf(p)); if (n === null) return;
+    const n = window.prompt(`New username for ${m.name}`, usernameOf(p)); if (n === null) return;
     if (await run(r => r.updateLogin(p.id, n), 'Username updated')) await load();
   };
   const newPw = async (m: Member, p: Profile) => {
@@ -44,7 +44,7 @@ export default function Logins() {
 
   return (
     <Phone title="Member logins" active={3} back>
-      <Note>Each member logs in with a <b>username (their mobile number)</b> and a <b>temporary password</b> that you create here. At the first login the app makes them choose their own password.</Note>
+      <Note>Each member logs in with a <b>username</b> and a <b>temporary password</b> that you create here. At the first login the app makes them choose their own password.</Note>
       {temp && <TempPasswordCard temp={temp} onDone={() => setTemp(null)} />}
       <Card className="form"><Field label="Search member"><input value={q} placeholder="Member name" onChange={e => setQ(e.target.value)} /></Field></Card>
       <Title>Members ({members.length})</Title>
@@ -52,7 +52,7 @@ export default function Logins() {
         <Card key={m.id} className="mrow"><div className="mrow-in">
           <div className="mrow-info"><b>{m.name}</b><small className="muted">{p ? `Username: ${usernameOf(p)}` : 'No login yet'}</small></div>
           <Pill tone={p ? (p.role === 'MEMBER' ? 'green' : p.role === 'ADMIN' ? 'orange' : 'blue') : 'orange'}>{p ? p.role[0] + p.role.slice(1).toLowerCase() : 'No login'}</Pill></div>
-          {!p ? <><Field label="Username (mobile number)"><input inputMode="tel" maxLength={20} placeholder="09XX XXX XXXX" value={mobile[m.id] ?? ''} onChange={e => setMobile({ ...mobile, [m.id]: e.target.value })} /></Field>
+          {!p ? <><Field label="Username"><input inputMode="text" autoCapitalize="none" maxLength={32} placeholder="e.g. salyn or 09XX XXX XXXX" value={mobile[m.id] ?? ''} onChange={e => setMobile({ ...mobile, [m.id]: e.target.value })} /></Field>
               <Btn onClick={() => create(m)}><UserPlus size={16} /> Create login + temporary password</Btn></>
             : <div className="mrow-btns" style={{ justifyContent: 'flex-start' }}>
               <button className="archive-btn" onClick={() => edit(m, p)}><Pencil size={12} /> Username</button>

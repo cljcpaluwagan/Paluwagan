@@ -23,6 +23,11 @@ export async function changePassword(newPassword: string) {
   const r = await supabase.auth.updateUser({ password: newPassword }); if (r.error) throw new Error(r.error.message);
   await supabase.rpc('password_changed');   // clears the "temporary password" flag
 }
+/** A member picks their own username (the password stays the same). Throws with a clear message if it is taken. */
+export async function changeMyUsername(name: string) {
+  const r = await supabase.rpc('change_my_username', { p_username: name.trim().toLowerCase() }); if (r.error) throw new Error(r.error.message);
+  try { await supabase.auth.refreshSession(); } catch { /* the old session keeps working */ }
+}
 /** Works before login. Asks the Admin for a temporary password. Always looks the same whether or not the number has an account. */
 export async function requestPasswordReset(login: string) { await supabase.rpc('request_password_reset', { p_login: login.trim().toLowerCase() }); }
 export const signOut = () => supabase.auth.signOut();
@@ -114,12 +119,12 @@ export function makeSupabaseRepo(_user: User): Repo {   // payments need supabas
     async setTempPassword(userId) { const r = await supabase.rpc('admin_set_temp_password', { p_user: userId }); if (r.error) throw new Error(r.error.message); return String(r.data); },
     async listCandidates() { const r = await supabase.rpc('handover_candidates'); if (r.error) throw new Error(r.error.message); return (r.data || []).map((p: any): Profile => ({ id: p.id ?? '', name: p.full_name, role: 'MEMBER', memberId: p.member_id, hasLogin: !!p.has_login })); },
     async createLogin(a) {
-      const mobile = normalizeMobile(a.mobile), email = loginId(a.mobile); if (!mobile || !email) throw new Error('Enter the mobile number like 09XX XXX XXXX.');
-      const r = await supabase.rpc('admin_create_login', { p_member: a.memberId, p_email: email, p_phone: mobile }); if (r.error) throw new Error(r.error.message); return String(r.data);
+      const email = loginId(a.mobile); if (!email) throw new Error('Enter a username (letters and numbers, at least 2) or a mobile number like 09XX XXX XXXX.');
+      const r = await supabase.rpc('admin_create_login', { p_member: a.memberId, p_email: email, p_phone: normalizeMobile(a.mobile) }); if (r.error) throw new Error(r.error.message); return String(r.data);
     },
     async updateLogin(userId, m) {
-      const mobile = normalizeMobile(m), email = loginId(m); if (!mobile || !email) throw new Error('Enter the mobile number like 09XX XXX XXXX.');
-      await rpc('admin_update_login', { p_user: userId, p_email: email, p_phone: mobile });
+      const email = loginId(m); if (!email) throw new Error('Enter a username (letters and numbers, at least 2) or a mobile number like 09XX XXX XXXX.');
+      await rpc('admin_update_login', { p_user: userId, p_email: email, p_phone: normalizeMobile(m) });
     },
     deleteLogin: id => rpc('admin_delete_login', { p_user: id }),
     appointStaff: (userId, role, stepDown) => rpc('appoint_staff', { p_user: userId, p_role: role, p_step_down: stepDown }),
