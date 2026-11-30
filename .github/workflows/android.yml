@@ -38,6 +38,9 @@ jobs:
       - name: Align Android build tools with the auto-update plugin (compileSdk 35, AGP 8.7.3, Gradle 8.9). targetSdk, package id and signing are NOT changed.
         run: |
           sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 35/' android/variables.gradle
+          sed -Ei 's/minSdkVersion[[:space:]]*=[[:space:]]*[0-9]+/minSdkVersion = 23/' android/variables.gradle
+          sed -Ei 's/minSdkVersion[[:space:]]+[0-9]+/minSdkVersion 23/' android/app/build.gradle
+          grep -q 'minSdkVersion = 23' android/variables.gradle || { echo "::error::minSdkVersion was NOT set to 23"; cat android/variables.gradle; exit 1; }
           sed -i 's#com.android.tools.build:gradle:[0-9.]*#com.android.tools.build:gradle:8.7.3#' android/build.gradle
           sed -i 's#gradle-[0-9.]*-all.zip#gradle-8.9-all.zip#; s#gradle-[0-9.]*-bin.zip#gradle-8.9-bin.zip#' android/gradle/wrapper/gradle-wrapper.properties
           grep -n "compileSdkVersion\|targetSdkVersion\|minSdkVersion" android/variables.gradle
