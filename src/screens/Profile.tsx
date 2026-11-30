@@ -36,7 +36,7 @@ export default function Profile() {
       <><Title>Change password</Title><Card className="form">
         <Field label="New password (8+ characters, letters and a number)"><input type="password" autoComplete="new-password" value={pw} maxLength={72} onChange={e => setPw(e.target.value)} /></Field>
         <Field label="Repeat new password"><input type="password" autoComplete="new-password" value={pw2} maxLength={72} onChange={e => setPw2(e.target.value)} /></Field>
-        <Btn onClick={newPassword}>Change password</Btn></Card></>}
+        <Btn onClick={newPassword}>Change password</Btn></Card></>
       <Title>Security</Title>
       <Card className="form"><small className="muted">For your safety the app signs you out after {IDLE_MINUTES} minutes without use.</small><Btn tone="danger" onClick={logout}>Log out</Btn></Card>
     </Phone>
