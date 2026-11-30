@@ -1,3 +1,4 @@
+import AppLinks from './screens/AppLinks';
 import React, { useEffect } from 'react';
 import { APP_VERSION, NOT_CONNECTED } from './config';
 import { liveUpdateReady } from './lib/liveUpdate';
@@ -11,7 +12,7 @@ import Handover from './screens/Handover'; import Logins from './screens/Logins'
 import Profile from './screens/Profile'; import Users from './screens/Users'; import PayProof from './screens/PayProof'; import Approvals from './screens/Approvals'; import ArchiveMembers from './screens/ArchiveMembers';
 
 applyTheme(getTheme());   // before first paint
-const SCREENS: Record<Screen, React.ComponentType> = { login: Login, register: Register, pending: Pending, home: Home, payments: Payments, collection: Collection, schedule: Schedule, reports: Reports, messages: Messages, settings: Settings, payoutSettings: PayoutSettings, cycle: Cycle, members: Members, branding: Branding, profile: Profile, users: Users, payproof: PayProof, approvals: Approvals, archive: ArchiveMembers, handover: Handover, logins: Logins };
+const SCREENS: Record<Screen, React.ComponentType> = { login: Login, register: Register, pending: Pending, home: Home, payments: Payments, collection: Collection, schedule: Schedule, reports: Reports, messages: Messages, settings: Settings, payoutSettings: PayoutSettings, cycle: Cycle, members: Members, branding: Branding, profile: Profile, users: Users, payproof: PayProof, approvals: Approvals, archive: ArchiveMembers, handover: Handover, logins: Logins, applinks: AppLinks };
 function Shell() {
   const { screen, user, snap } = useApp();
   useEffect(() => { liveUpdateReady(); }, []);

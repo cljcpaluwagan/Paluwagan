@@ -6,7 +6,7 @@ import { currentUser, makeSupabaseRepo, signOut } from '../data/supabaseRepo';
 import { todayISO } from '../lib/dates';
 import { Capacitor } from '@capacitor/core';
 
-export type Screen = 'login' | 'register' | 'pending' | 'home' | 'payments' | 'collection' | 'schedule' | 'reports' | 'messages' | 'settings' | 'payoutSettings' | 'cycle' | 'members' | 'branding' | 'profile' | 'users' | 'payproof' | 'approvals' | 'archive' | 'handover' | 'logins';
+export type Screen = 'login' | 'register' | 'pending' | 'home' | 'payments' | 'collection' | 'schedule' | 'reports' | 'messages' | 'settings' | 'payoutSettings' | 'cycle' | 'members' | 'branding' | 'profile' | 'users' | 'payproof' | 'approvals' | 'archive' | 'handover' | 'logins' | 'applinks';
 interface Ctx {
   brand: { logo: string | null; bg: string | null };
   user: User | null; snap: Snapshot | null; screen: Screen; today: string; busy: boolean; toast: string;
@@ -17,7 +17,7 @@ interface Ctx {
   notify(m: string): void; reload(): Promise<void>; nameOf(id: string): string;
 }
 const NAVKEY = 'paluwagan-nav';
-const ALL: Screen[] = ['home', 'payments', 'collection', 'schedule', 'reports', 'messages', 'settings', 'payoutSettings', 'cycle', 'members', 'branding', 'profile', 'users', 'payproof', 'approvals', 'archive', 'handover', 'logins'];
+const ALL: Screen[] = ['home', 'payments', 'collection', 'schedule', 'reports', 'messages', 'settings', 'payoutSettings', 'cycle', 'members', 'branding', 'profile', 'users', 'payproof', 'approvals', 'archive', 'handover', 'logins', 'applinks'];
 /** The screens the person had open last time, so the app comes back where they left off (never login / register / pending). */
 const readNav = (): Screen[] => { try { const a = JSON.parse(localStorage.getItem(NAVKEY) || '[]'); return Array.isArray(a) ? a.filter((x: Screen) => ALL.includes(x)).slice(-30) : []; } catch { return []; } };
 const BKEY = 'paluwagan-branding';

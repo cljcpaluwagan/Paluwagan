@@ -12,6 +12,8 @@ export const LOGIN_DOMAIN: string = import.meta.env.VITE_LOGIN_DOMAIN || 'paluwa
 /** Where members download the app. Leave empty to use the latest GitHub Release for Android. IOS_URL = your TestFlight / App Store link. */
 export const DOWNLOAD_URL: string = import.meta.env.VITE_DOWNLOAD_URL || '';
 export const IOS_URL: string = import.meta.env.VITE_IOS_URL || '';
+/** Optional: the web address of the app (e.g. your Netlify / Vercel site). iPhones without a TestFlight link can open it in Safari and use Share -> Add to Home Screen. */
+export const WEB_URL: string = import.meta.env.VITE_WEB_URL || '';
 export const IDLE_MINUTES = 10;   // automatic sign-out when nobody touches the app
 /** The app is always live. Without a database key (GitHub secrets or connection.ts) it shows the "Connect to the database" screen instead of opening any sample data. */
 export const NOT_CONNECTED = !SUPABASE_URL || !SUPABASE_ANON_KEY;

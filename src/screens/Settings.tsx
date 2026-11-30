@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { applyTheme, getTheme, Theme } from '../lib/theme';
-import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, Archive, ArrowRightLeft, Share2, KeyRound } from 'lucide-react';
+import { ChevronRight, LogOut, Users, Bell, Smartphone, Info, CalendarCog, ClipboardList, Building2, Image as ImageIcon, UserRound, ShieldCheck, Archive, ArrowRightLeft, Share2, KeyRound, Download } from 'lucide-react';
 import { Phone, Card } from '../components/Phone';
 import logo from '../assets/logo.png';
 import { useApp, Screen } from '../state/AppContext';
 import { can } from '../lib/permissions';
 import { APP_VERSION, DEVELOPER_CREDIT } from '../config';
-import { checkForUpdate, openUrl } from '../lib/updateCheck';
-import { applyLiveUpdate } from '../lib/liveUpdate';
+import { openUrl } from '../lib/updateCheck';
+import { checkNow } from '../lib/liveUpdate';
 import { inviteMessage, shareText } from '../lib/share';
 
 export default function Settings() {
@@ -17,10 +17,11 @@ export default function Settings() {
   const staff = can(user.role, 'member.manage');
   const editTitle = () => { const t = window.prompt('Group / app title', snap.title); if (t && t.trim()) run(r => r.setTitle(t), 'Title updated'); };
   const update = async () => {
-    try { const v = await applyLiveUpdate(true); if (v) return notify(`Updating to v${v}…`); } catch (e: any) { return notify('Update failed: ' + (e.message || 'try again')); }
-    const u = await checkForUpdate();
-    if (!u) return notify(`You're up to date (v${APP_VERSION}).`);
-    if (window.confirm(`Version ${u.version} needs a quick reinstall. Open the download page now?`)) openUrl(u.url);
+    const r = await checkNow();
+    if (r.kind === 'updating') return notify(`Updating to v${r.version}…`);
+    if (r.kind === 'error') return notify(r.message);
+    if (r.kind === 'current') return notify(`You're up to date (v${APP_VERSION}).`);
+    if (window.confirm(`Version ${r.info.version} needs a quick reinstall. Open the download page now?`)) openUrl(r.info.url);
   };
   const invite = async () => { const r = await shareText('Paluwagan app', await inviteMessage({ groupTitle: snap.title })); if (r === 'copied') notify('Invitation copied. Paste it in WhatsApp, Messenger or SMS.'); };
   const rows: [typeof Users, string, () => void, boolean][] = [
@@ -29,6 +30,7 @@ export default function Settings() {
     [KeyRound, 'Member logins (username & password)', () => go('logins'), can(user.role, 'users.manage')],
     [ArrowRightLeft, 'Turn over / Appoint Cashier or Admin', () => go('handover'), can(user.role, 'staff.handover')],
     [Share2, 'Send app download link', invite, staff],
+    [Download, 'Download links & QR (Android / iPhone)', () => go('applinks'), staff],
     [Building2, 'Group Information', editTitle, can(user.role, 'settings.general')],            // Admin only
     [ImageIcon, 'Logo & Background', () => go('branding'), can(user.role, 'settings.general')],      // Admin only
     [CalendarCog, 'Payout Settings', () => go('payoutSettings'), staff],                           // Cashier full access, Admin read

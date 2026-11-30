@@ -80,3 +80,9 @@ Admin and Cashier can start a message to each other and to any member with an ac
 * **Users & Roles**: role and member-record changes are kept only when you tap **Save changes**.
 
 **No GitHub secrets?** The app asks for the Supabase URL and anon key the first time it opens (Connect to the database screen) and keeps them on that phone. Secrets are still the better way for everyone's phone to get them automatically.
+
+## Download links, QR and iPhone
+Settings → **Download links & QR (Android / iPhone)** shows a Download button, a shareable link and a QR code for each phone type. The Android link always points to the newest APK. Optional GitHub **Variables** (Settings → Secrets and variables → Actions → Variables): `IOS_URL` (TestFlight / App Store), `WEB_URL` (the app website: iPhones open it in Safari → Share → Add to Home Screen), `DOWNLOAD_URL` (your own Android link). On the website login page the same buttons appear for visitors.
+
+## Run these SQL files in order on Supabase
+`001` … `013`, then **`014_lock_internal_functions.sql`** (security fix, required). `015_reset_gina_password.sql` is a one-time reset of Gina's password to the one on the list.

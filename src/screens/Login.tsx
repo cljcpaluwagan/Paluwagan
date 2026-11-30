@@ -3,8 +3,11 @@ import { UserRound, LockKeyhole, Eye } from 'lucide-react';
 import logo from '../assets/logo.png';
 import { useApp } from '../state/AppContext';
 import { APP_VERSION, DEVELOPER_CREDIT } from '../config';
-import { applyLiveUpdate } from '../lib/liveUpdate';
-import { checkForUpdate, openUrl } from '../lib/updateCheck';
+import { applyPendingNow, checkNow } from '../lib/liveUpdate';
+import { openUrl } from '../lib/updateCheck';
+import { downloadLinks } from '../lib/share';
+import { Capacitor } from '@capacitor/core';
+import { Download } from 'lucide-react';
 import { requestPasswordReset, signIn } from '../data/supabaseRepo';
 import { fresh, loadLock, onFail, remainingSeconds, saveLock } from '../lib/throttle';
 import { loginId } from '../lib/login';
@@ -13,9 +16,11 @@ export default function Login() {
   const { login, notify, toast, brand, go } = useApp();
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [show, setShow] = useState(false); const [busy, setBusy] = useState(false);
   const [lock, setLock] = useState(loadLock()); const [now, setNow] = useState(Date.now());
+  const dl = downloadLinks();
   const wait = remainingSeconds(lock, now);
   useEffect(() => { if (wait <= 0) return; const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, [wait]);
 
+  useEffect(() => { applyPendingNow(); }, []);   // an update downloaded in the background is switched on here, before anyone logs in
   const submit = async () => {
     if (busy) return;
     if (remainingSeconds(lock, Date.now()) > 0) return;
@@ -35,10 +40,11 @@ export default function Login() {
   const update = async () => {
     if (checking) return; setChecking(true);
     try {
-      const v = await applyLiveUpdate(true); if (v) { notify(`Updating to v${v}…`); return; }
-      const u = await checkForUpdate();
-      if (!u) { notify(`You're up to date (v${APP_VERSION}).`); return; }
-      if (window.confirm(`Version ${u.version} is ready. Download it now?`)) openUrl(u.url);
+      const r = await checkNow();
+      if (r.kind === 'updating') { notify(`Updating to v${r.version}…`); return; }
+      if (r.kind === 'error') { notify(r.message); return; }
+      if (r.kind === 'current') { notify(`You're up to date (v${APP_VERSION}).`); return; }
+      if (window.confirm(`Version ${r.info.version} is ready. Download it now?`)) openUrl(r.info.url);
     } catch (e: any) { notify('Update check failed: ' + (e.message || 'try again')); } finally { setChecking(false); }
   };
   /** Reset button: asks the Admin for a temporary password. The Admin sends it to the member (message / WhatsApp). */
@@ -58,6 +64,7 @@ export default function Login() {
         <button onClick={submit} disabled={busy || wait > 0}>{wait > 0 ? `Too many tries. Wait ${wait}s` : busy ? 'Please wait…' : 'Login'}</button>
         <a className="link" onClick={() => go('register')}>New here? Create an account</a>
         <a className="link" onClick={update}>{checking ? 'Checking…' : `Check for updates · v${APP_VERSION}`}</a>
+        {!Capacitor.isNativePlatform() && (dl.android || dl.ios) && <div className="login-dl">{dl.android && <a className="dl-btn" href={dl.android}><Download size={16} /> Download for Android</a>}{dl.ios && <a className="dl-btn" href={dl.ios} target="_blank" rel="noreferrer"><Download size={16} /> Get for iPhone</a>}</div>}
         {toast && <p className="center muted">{toast}</p>}
         <footer>{DEVELOPER_CREDIT}</footer>
       </div>
