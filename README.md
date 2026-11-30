@@ -78,3 +78,5 @@ Admin and Cashier can start a message to each other and to any member with an ac
 * **Settings → Member logins**: for every member, create a login (username = mobile number + temporary password), change the username, give a new temporary password, or delete the login (the member and history stay). Each new login must choose its own password at first sign-in.
 * **Turn over / Appoint** lists all active members; those without a login are greyed out until you create one.
 * **Users & Roles**: role and member-record changes are kept only when you tap **Save changes**.
+
+**No GitHub secrets?** The app asks for the Supabase URL and anon key the first time it opens (Connect to the database screen) and keeps them on that phone. Secrets are still the better way for everyone's phone to get them automatically.
