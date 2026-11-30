@@ -228,11 +228,19 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .card.form>small+small{margin-top:4px}
 
 /* registration success animation */
-.reg-success{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 6px;animation:reg-pop .45s ease-out both}
-.reg-check{width:92px;height:92px;margin-bottom:10px}
+.reg-success{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 4px;animation:reg-pop .45s ease-out both}
+.reg-check{width:72px;height:72px;margin-bottom:8px}
 .reg-circle{stroke:#3ddc84;stroke-width:3;stroke-dasharray:145;stroke-dashoffset:145;stroke-linecap:round;animation:reg-draw .7s ease-out .1s forwards}
 .reg-tick{stroke:#3ddc84;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:reg-draw .45s ease-out .75s forwards}
-.reg-success b{font-size:18px;margin-bottom:6px}
+.reg-success b{font-size:17px;margin-bottom:6px}
 @keyframes reg-draw{to{stroke-dashoffset:0}}
 @keyframes reg-pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.reg-success,.reg-circle,.reg-tick{animation-duration:.01s;animation-delay:0s}}
+.reg-success p{font-size:13px;line-height:1.45;margin:0 0 12px}
+.reg-success button{height:42px;font-size:15px;border-radius:14px}
+/* login: the developer credit sits at the very bottom of the screen */
+.login-form.login-main{display:flex;flex-direction:column}
+.login-form.login-main>*{flex-shrink:0}
+.login-form.login-main footer{margin-top:auto;padding:14px 0 10px}
+/* success card: only as tall as its message */
+.login-form.reg-done{flex:0 0 auto;overflow:visible;padding:14px 16px 16px}

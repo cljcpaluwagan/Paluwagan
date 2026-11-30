@@ -32,7 +32,7 @@ export default function Register() {
   return (
     <section className="phone login" style={brand.bg ? { backgroundImage: `linear-gradient(rgba(3,10,35,.55),rgba(3,10,35,.74)), url(${brand.bg})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
       <div className="login-hero small"><img className="login-logo" src={brand.logo || logo} alt="Paluwagan" /></div>
-      <div className="login-form scroll">
+      <div className={`login-form scroll${done ? ' reg-done' : ''}`}>
         {done ? <div className="reg-success"><svg className="reg-check" viewBox="0 0 52 52" aria-hidden="true"><circle className="reg-circle" cx="26" cy="26" r="23" fill="none" /><path className="reg-tick" fill="none" d="M15 27l8 8 15-17" /></svg><b>Successfully registered!</b><p className="center">{done}</p>{auto ? <small className="center muted">Opening the app…</small> : <button onClick={back}>Back to login</button>}</div> : <>
           <b className="select-role">Create your account</b>
           <label><UserRound /><input placeholder="Full name" autoComplete="name" value={f.name} onChange={set('name')} maxLength={80} /></label>

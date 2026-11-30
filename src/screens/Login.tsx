@@ -51,7 +51,7 @@ export default function Login() {
   return (
     <section className="phone login" style={brand.bg ? { backgroundImage: `linear-gradient(rgba(3,10,35,.55),rgba(3,10,35,.74)), url(${brand.bg})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
       <div className="login-hero"><img className="login-logo" src={brand.logo || logo} alt="Paluwagan" /></div>
-      <div className="login-form">
+      <div className="login-form login-main">
         <label><UserRound /><input type="text" inputMode="tel" autoComplete="username" autoCapitalize="none" placeholder="Mobile number" value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label><LockKeyhole /><input type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} /><Eye className="eye" onClick={() => setShow(!show)} /></label>
         <a onClick={forgot}>{asked ? 'Request sent ✓ The Admin will give you a temporary password' : 'Forgot Password? Request reset'}</a>
@@ -59,7 +59,7 @@ export default function Login() {
         <a className="link" onClick={() => go('register')}>New here? Create an account</a>
         <a className="link" onClick={update}>{checking ? 'Checking…' : `Check for updates · v${APP_VERSION}`}</a>
         {toast && <p className="center muted">{toast}</p>}
-        <footer>Church Community<br />{DEVELOPER_CREDIT}</footer>
+        <footer>{DEVELOPER_CREDIT}</footer>
       </div>
     </section>
   );
