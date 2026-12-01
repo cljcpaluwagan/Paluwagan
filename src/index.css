@@ -414,27 +414,30 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
  .phone.login .login-developer-footer{padding-top:7px;}
 }
 
-/* Login card: stronger glassmorphism with animated perimeter light orbit */
+/* Login card: static glass surface with animated perimeter light (no rotating overlay/card) */
+@property --login-orbit-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
 .phone.login .login-form.login-main{
   position:relative;isolation:isolate;overflow:visible;
-  background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(16,82,190,.16) 48%,rgba(255,255,255,.07));
-  border:1px solid rgba(190,230,255,.28);
+  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(16,82,190,.18) 48%,rgba(255,255,255,.08));
+  border:1px solid rgba(190,230,255,.32);
   -webkit-backdrop-filter:blur(22px) saturate(175%);backdrop-filter:blur(22px) saturate(175%);
   box-shadow:0 18px 46px rgba(0,8,48,.42),inset 0 1px 0 rgba(255,255,255,.24),inset 0 -1px 0 rgba(80,170,255,.18);
 }
 .phone.login .login-form.login-main::before{
   content:"";position:absolute;inset:-1px;border-radius:inherit;padding:2px;pointer-events:none;z-index:-1;
-  background:conic-gradient(from 0deg,transparent 0 52%,rgba(0,190,255,.12) 58%,#25d8ff 64%,#e9ffff 67%,#398aff 71%,transparent 78% 100%);
+  background:conic-gradient(from var(--login-orbit-angle),transparent 0 52%,rgba(0,190,255,.12) 58%,#25d8ff 64%,#e9ffff 67%,#398aff 71%,transparent 78% 100%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;
   filter:drop-shadow(0 0 5px rgba(0,190,255,.75)) drop-shadow(0 0 12px rgba(38,117,255,.35));
-  animation:login-perimeter-orbit 4.8s linear infinite;
+  animation:login-perimeter-light 4.8s linear infinite;
 }
 .phone.login .login-form.login-main::after{
-  content:"";position:absolute;inset:-7px;border-radius:inherit;pointer-events:none;z-index:-2;
-  background:conic-gradient(from 0deg,transparent 0 57%,rgba(0,170,255,.18) 62%,rgba(40,225,255,.4) 66%,transparent 72% 100%);
-  filter:blur(11px);opacity:.7;animation:login-perimeter-orbit 4.8s linear infinite;
+  content:"";position:absolute;inset:-2px;border-radius:inherit;padding:3px;pointer-events:none;z-index:-2;
+  background:conic-gradient(from var(--login-orbit-angle),transparent 0 56%,rgba(0,170,255,.14) 62%,rgba(40,225,255,.45) 66%,transparent 72% 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  filter:blur(7px);opacity:.75;animation:login-perimeter-light 4.8s linear infinite;
 }
 .phone.login .login-form.login-main label{background:rgba(225,242,255,.12);border-color:rgba(210,240,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 3px 12px rgba(0,10,45,.12);}
-@keyframes login-perimeter-orbit{to{transform:rotate(360deg)}}
+@keyframes login-perimeter-light{to{--login-orbit-angle:360deg}}
 @media(prefers-reduced-motion:reduce){.phone.login .login-form.login-main::before,.phone.login .login-form.login-main::after{animation:none}}
