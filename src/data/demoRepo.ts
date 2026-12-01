@@ -1,196 +1,328 @@
-// Local demo backend: same interface and the same business rules as the Supabase repo, persisted on this device only.
-// Used automatically when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set. Not shared between phones.
-import type { MenuItem, DayInfo, Order, OrderStatus, Profile, Repo } from '../types';
-import { addDays, todayISO, uid } from '../lib/format';
-import { idbGet, idbPut } from '../lib/idb';
+// Offline demo: same rules as the SQL functions, stored in localStorage. Used when no Supabase keys are set.
+import type { Message, Reminder, Contribution, Cycle, Member, Payout, Slot, Snapshot, User, AuditEntry, Registration, Profile, Role, PaymentSubmission, FeedItem, PayAccount } from '../types';
+import { blobToDataUrl } from '../lib/image';
+import type { Repo } from './repo';
+import { assertCan } from '../lib/permissions';
+import { checkAccount, checkQrPayload, normalizeNumber } from '../lib/qrph';
+import { addMonths, monthOf, payoutDate, todayISO } from '../lib/dates';
+import { deriveStatus, generateSchedule, payoutAmount, progress, uid, validateSchedule } from '../lib/engine';
 
-interface User { email: string; password: string; profile: Profile }
-interface DB {
-  users: User[]; session: string | null; snap: Omit<import('../types').Snapshot, 'customers'>; days: Record<string, { capacity: number; closed: boolean }>;
-}
-const KEY = 'demo-db-v1';
-const listeners = new Set<() => void>();
+interface DB { resets?: { id: string; userId: string; name: string; phone?: string; requestedAt: string; status: 'PENDING' | 'DONE' }[]; msgCashier?: boolean; msgs?: Message[]; reminders?: Reminder[]; payAccount?: PayAccount | null; pays?: PaymentSubmission[]; proofs?: Record<string, string>; payInfo?: string; regs?: Registration[]; linked?: string[]; prof?: Record<string, { name: string; phone?: string }>; roles?: Record<string, Role>; links?: Record<string, string | null>; logo?: string | null; bg?: string | null; title: string; members: Member[]; cycles: Cycle[]; cm: Record<string, string[]>; slots: Slot[]; payouts: Payout[]; contributions: Contribution[]; audit: AuditEntry[] }
+const KEY = 'paluwagan-demo-v2';   // v2 = real group data (testing); the old sample data is left alone
+export const DEMO_USERS: User[] = [
+  { id: 'u-admin', name: 'Admin', role: 'ADMIN', approved: true, email: 'admin@demo' }, { id: 'u-cashier', name: 'Cashier', role: 'CASHIER', approved: true, email: 'cashier@demo' },   // staff are not linked to a member yet: link them in Users & Roles
+  { id: 'u-maria', name: 'Salyn', role: 'MEMBER', memberId: 'm1', approved: true, email: 'member@demo' },
+];
+// REAL GROUP (testing). Two recipients per month, in this order, one pair per month: Apr 2026 = Salyn + Lot ... Mar 2027 = Mat Mat / Shai + Flyn Flyn / Faith.
+const LEFT = ['Salyn', 'Elmer', 'Lyn', 'Eleah', 'Gina', 'Jeny Liza', 'Gemma V.', 'Grace Luz', 'Carl', 'Beth M.', 'Carl', 'Mat Mat / Shai'];
+const RIGHT = ['Lot', 'Sucmay', 'Dexter', 'Gilbert', 'Junalyn', 'Jane', 'Mary Grace', 'Desiree', 'Zy R.', 'Zyra M.', 'Edgar', 'Flyn Flyn / Faith'];
+const NAMES = LEFT.flatMap((n, i) => [n, RIGHT[i]]);
+const START = '2026-04', LAST_PAID = '2026-10', CONTRIBUTION = 1000;   // payout every LAST day of the month; Apr to Oct fully paid and released, Nov is ongoing
 
 function seed(): DB {
-  const m = (name: string, description: string, category: string, price: number, i: number) => ({ id: 'm' + i, name, description, category, price, imagePath: null, available: true, sortOrder: i });
-  const menu = [
-    m('Chicken Adobo', 'Classic Filipino dish with tender chicken.', 'Meals', 120, 1), m('Pork Sinigang', 'Sour tamarind soup with fresh vegetables.', 'Meals', 140, 2),
-    m('Pancit Canton', 'Savory Filipino stir-fried noodles.', 'Pancit', 110, 3), m('Lumpiang Shanghai', 'Crispy golden rolls, perfect for sharing.', 'Snacks', 95, 4),
-    { ...m('Pancit Bilao (Small)', 'Party-size pancit, cooked fresh to order.', 'Bilao', 520, 5), groupName: 'Pancit Bilao', sizeLabel: 'Small', portion: 'Good for 8–10 pax' }, m('Iced Tea', 'Fresh brewed, lightly sweetened.', 'Drinks', 40, 6),
-    { ...m('Pancit Bilao (Medium)', 'Party-size pancit, cooked fresh to order.', 'Bilao', 780, 7), groupName: 'Pancit Bilao', sizeLabel: 'Medium', portion: 'Good for 12–15 pax' },
-    { ...m('Pancit Bilao (Large)', 'Party-size pancit, cooked fresh to order.', 'Bilao', 1100, 8), groupName: 'Pancit Bilao', sizeLabel: 'Large', portion: 'Good for 18–20 pax' },
-    { ...m('Bilao + 4 Drinks Promo', 'Large bilao with 4 iced teas — perfect for parties.', 'Packages', 1199, 9), bundle: [{ id: 'm8', qty: 1 }, { id: 'm6', qty: 4 }] },
-  ] as MenuItem[];
-  const ing = [['Chicken', 'kg', 190], ['Pork', 'kg', 320], ['Rice', 'kg', 55], ['Noodles', 'kg', 140], ['Cooking oil', 'L', 110], ['Soy sauce', 'L', 60], ['Vegetables', 'kg', 90], ['Lumpia wrapper', 'pack', 45], ['Tea leaves', 'kg', 400]]
-    .map(([name, unit, unitCost], i) => ({ id: 'i' + i, name: name as string, unit: unit as string, unitCost: unitCost as number }));
-  const id = (n: string) => ing.find(x => x.name === n)!.id;
-  const rl = (mi: number, rows: [string, number][]) => rows.map(([n, qty]) => ({ menuItemId: 'm' + mi, ingredientId: id(n), qty }));
-  const recipes = [...rl(1, [['Chicken', .25], ['Rice', .15], ['Soy sauce', .03]]), ...rl(2, [['Pork', .25], ['Vegetables', .15], ['Rice', .15]]), ...rl(3, [['Noodles', .2], ['Vegetables', .1], ['Cooking oil', .03]]), ...rl(4, [['Pork', .15], ['Lumpia wrapper', .25], ['Cooking oil', .1]]), ...rl(5, [['Noodles', 1.2], ['Vegetables', .5], ['Pork', .5], ['Cooking oil', .1]]), ...rl(6, [['Tea leaves', .01]])];
-  const cost = (n: number) => recipes.filter(r => r.menuItemId === 'm' + n).reduce((a, r) => a + r.qty * (ing.find(i => i.id === r.ingredientId)?.unitCost ?? 0), 0);
-  const admin: Profile = { id: 'u-admin', role: 'admin', email: 'admin@eatmate.demo', fullName: 'Store Admin', mobile: '0917 000 0000', location: 'Calapan City', address: '', avatarPath: null };
-  const customer: Profile = { id: 'u-juan', role: 'client', email: 'juan@eatmate.demo', fullName: 'Juan Dela Cruz', mobile: '0917 123 4567', location: 'Calapan City', address: '123 Rizal St., Calapan City', avatarPath: null };
-  const orders: Order[] = [];
-  const t = todayISO();
-  for (let k = 9; k >= 0; k--) for (let j = 0; j < 2 + (k % 3); j++) {
-    const n = 1 + ((k + j) % 5), qty = 1 + ((k * 3 + j) % 3), mm = menu[(k + j) % menu.length];
-    const sub = mm.price * qty, c = cost(+mm.id.slice(1));
-    orders.push({
-      id: 'o-' + k + '-' + j, code: `EMB${addDays(t, -k).replaceAll('-', '')}-${String(j + 1).padStart(3, '0')}`, customerId: customer.id, customerName: customer.fullName, mobile: customer.mobile, address: customer.address,
-      scheduledDate: addDays(t, -k), scheduledTime: '10:00 AM', proposedDate: null, proposedTime: null, status: k === 0 && j === 0 ? 'preparing' : k === 0 ? 'pending' : 'delivered',
-      scheduleStatus: k === 0 && j > 0 ? 'requested' : 'confirmed', paymentMethod: (['gcash', 'cash', 'cod'] as const)[(n + j) % 3], paymentStatus: k === 0 ? 'unpaid' : 'paid', paymentProofPath: null,
-      subtotal: sub, deliveryFee: 30, total: sub + 30, cogs: c * qty, note: '', createdAt: new Date(Date.now() - k * 864e5).toISOString(), cashReceived: null, changeGiven: null, cashFor: null, paymentWallet: null, paymentRef: null, paymentAmount: null, paymentPaidOn: null, paymentRejectReason: null, deliveredAt: k === 0 ? null : new Date(Date.now() - k * 864e5 + 36e5).toISOString(),
-      items: [{ menuItemId: mm.id, name: mm.name, qty, unitPrice: mm.price, unitCost: c }],
-    });
+  const members: Member[] = NAMES.map((n, i) => ({ id: 'm' + (i + 1), name: n, archived: false, pendingDecision: false }));
+  const ids = members.map(m => m.id);
+  const cycle: Cycle = { id: 'c1', name: 'Cycle 1', status: 'ACTIVE', startMonth: START, payoutDay: 31, dueDay: 5, reminderDays: 3, perMonth: 2, contribution: CONTRIBUTION, scheduleFinal: true, reconciled: false, createdAt: '2026-04-01T00:00:00.000Z' };
+  const slots = generateSchedule({ cycleId: 'c1', startMonth: START, payoutDay: 31, perMonth: 2 }, ids);
+  const contributions: Contribution[] = []; const payouts: Payout[] = [];
+  for (let m = START; m <= LAST_PAID; m = addMonths(m, 1)) ids.forEach(id => contributions.push({ id: uid(), cycleId: 'c1', memberId: id, month: m, amount: CONTRIBUTION, status: 'PAID', method: 'GCash', paidOn: m + '-05', confirmedBy: 'u-cashier' }));
+  slots.filter(s => s.month <= LAST_PAID).forEach(s => { s.status = 'RELEASED'; payouts.push({ id: uid(), cycleId: 'c1', slotId: s.id, memberId: s.memberId, scheduledMonth: s.month, scheduledDate: s.date, releasedOn: s.date, amount: CONTRIBUTION * ids.length / 2, cashierId: 'u-cashier' }); });   // 24 x 1000 pot shared by 2 recipients
+  return { title: 'Paluwagan', members, cycles: [cycle], cm: { c1: ids }, slots, payouts, contributions, audit: [] };
+}
+/** Older saved demo data paid every recipient the whole pot (24,000 each). Re-split each month's pot between its recipients. */
+function fixAmounts(d: DB): boolean {
+  let changed = false;
+  for (const c of d.cycles) {
+    const n = (d.cm[c.id] || []).length, pot = c.contribution * n;
+    for (const m of new Set(d.slots.filter(s => s.cycleId === c.id).map(s => s.month))) {
+      const slots = d.slots.filter(s => s.cycleId === c.id && s.month === m), ps = d.payouts.filter(p => p.cycleId === c.id && p.scheduledMonth === m);
+      const share = Math.floor(pot / slots.length);
+      ps.forEach((p, i) => { const a = ps.length === slots.length && i === ps.length - 1 ? pot - share * (ps.length - 1) : share; if (p.amount !== a) { p.amount = a; changed = true; } });
+    }
   }
-  const sat = ['satisfied', 'love', 'good'] as const; const words = ['Masarap ang pagkain at mabilis ang delivery!', 'Sarap at sulit! ❤️', 'Masarap at mabilis ang delivery. 👍', 'Mainit pa ang dumating, salamat!'];
-  const feedback = orders.filter(o => o.status === 'delivered').slice(0, 5).map((o, i) => ({ orderId: o.id, customerId: o.customerId, customerName: o.customerName, itemIds: o.items.map(x => x.menuItemId).filter(Boolean) as string[], rating: i === 3 ? 4 : 5, satisfaction: sat[i % 3], comment: words[i % 4], createdAt: o.deliveredAt ?? o.createdAt }));
-  return {
-    users: [{ email: admin.email, password: 'admin123', profile: admin }, { email: customer.email, password: 'client123', profile: customer }], session: null,
-    snap: { menu, ingredients: ing, recipes, expenses: [{ id: 'e1', spentOn: addDays(t, -3), label: 'LPG refill', category: 'Utilities', amount: 950 }, { id: 'e2', spentOn: addDays(t, -1), label: 'Packaging (boxes)', category: 'Supplies', amount: 620 }], orders, messages: [{ id: 'g1', customerId: customer.id, orderId: null, senderRole: 'admin', body: 'Welcome to EatMate Bollima! How can we help with your order?', createdAt: new Date().toISOString(), readAt: null, deleted: false, reactions: {} }], settings: { businessName: 'EatMate Bollima', gcashNumber: '0917 123 4567', defaultCapacity: 5, deliveryFee: 30, targetMarginPct: 60, maxUploadMb: 3, bannerPath: null, bannerTitle: 'Delicious Food Delivered to You!', bannerSubtitle: 'Good Food. Good Mood.', deliveredBannerPath: null, chefPath: null, payCashEnabled: true, payGcashEnabled: true, gcashName: 'EatMate Bollima', gcashQr: '' }, feedback },
-    days: {},
-  };
+  return changed;
 }
+const read = (): DB => { try { const r = localStorage.getItem(KEY); if (r) { const d: DB = JSON.parse(r); if (fixAmounts(d)) write(d); const c2 = d.members.find(m => m.name === 'Carl (2)'); if (c2) { c2.name = 'Carl'; write(d); } return d; } } catch { /* ignore */ } const d = seed(); write(d); return d; };
+const write = (d: DB) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* ignore */ } };
+/** Demo sign-up: creates a PENDING registration, exactly like the real app. */
+export function demoRegister(a: { name: string; phone?: string; email: string }) {
+  const d = read(); (d.regs ||= []).push({ id: uid(), userId: uid(), name: a.name, phone: a.phone, email: a.email, status: 'PENDING', createdAt: new Date().toISOString() }); write(d);
+}
+/** Demo: the person on the login screen asks the Admin for a temporary password (the demo has no real passwords, so this only fills the Admin's list). */
+export function demoRequestReset(userId: string) {
+  const d = read(); const u = getDemoUser(userId); if (!u) return;
+  if (!(d.resets ||= []).some(r => r.userId === userId && r.status === 'PENDING')) d.resets.push({ id: uid(), userId, name: u.name, phone: u.phone, requestedAt: new Date().toISOString(), status: 'PENDING' });
+  write(d);
+}
+/** Demo user with any edits (name, phone, role) applied. */
+export function getDemoUser(id: string): User | null {
+  const base = DEMO_USERS.find(u => u.id === id); if (!base) return null; const d = read();
+  const link = d.links && id in d.links ? d.links[id] : base.memberId;
+  return { ...base, mustChange: false, ...(d.prof?.[id] ?? {}), role: d.roles?.[id] ?? base.role, memberId: link ?? undefined };
+}
+export const resetDemo = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
 
-let db: DB | null = null;
-async function get(): Promise<DB> { if (!db) db = (await idbGet<DB>('kv', KEY)) ?? seed(); db.snap.feedback ??= []; db.snap.settings.deliveredBannerPath ??= null; db.snap.settings.chefPath ??= null; return db; }
-async function save() { if (db) await idbPut('kv', KEY, db); listeners.forEach(f => f()); }
+export function makeDemoRepo(user: User): Repo {
+  const log = (d: DB, action: string, detail: unknown) => d.audit.unshift({ id: uid(), at: new Date().toISOString(), userId: user.id, userName: user.name, action, detail: JSON.stringify(detail) });
+  const open = (d: DB) => d.cycles.find(c => c.status !== 'CLOSED');
+  const cyc = (d: DB, id: string) => { const c = d.cycles.find(x => x.id === id); if (!c) throw new Error('Unknown cycle'); return c; };
+  const refresh = (d: DB, c: Cycle) => {
+    const slots = d.slots.filter(s => s.cycleId === c.id);
+    const p = progress(c, d.cm[c.id] || [], slots, d.payouts.filter(x => x.cycleId === c.id));
+    c.status = deriveStatus(c, slots, p.awaiting, todayISO());
+  };
+  const roleOf = (d: DB, id: string): Role | undefined => d.roles?.[id] ?? DEMO_USERS.find(u => u.id === id)?.role;
+  /** Someone who stops being staff becomes an ordinary member; if they had no member record, one is made so they keep access. */
+  const demote = (d: DB, id: string) => {
+    const u = getDemoUser(id); if (!u) return;
+    if (!u.memberId) { const mid = uid(); d.members.push({ id: mid, name: u.name, archived: false, pendingDecision: !!open(d) }); (d.links ||= {})[id] = mid; }
+    (d.roles ||= {})[id] = 'MEMBER';
+  };
+  const tell = (d: DB, to: string, text: string) => { if (to !== user.id) (d.msgs ||= []).unshift({ id: uid(), fromId: user.id, fromName: user.name, toId: to, toName: getDemoUser(to)?.name ?? 'Member', text, sentAt: new Date().toISOString() }); };
+  const tx = async (fn: (d: DB) => void) => { const d = read(); fn(d); write(d); };
 
-const dayOf = (d: DB, day: string) => d.days[day] ?? { capacity: d.snap.settings.defaultCapacity, closed: false };
-const booked = (d: DB, day: string, except?: string) => d.snap.orders.filter(o => o.scheduledDate === day && o.status !== 'cancelled' && o.scheduleStatus !== 'for_negotiation' && o.id !== except).length;
-const find = (d: DB, id: string) => { const o = d.snap.orders.find(x => x.id === id); if (!o) throw new Error('Order not found'); return o; };
-
-export function createDemoRepo(): Repo {
-  const me = async () => { const d = await get(); return d.users.find(u => u.profile.id === d.session) ?? null; };
   return {
-    mode: 'demo',
-    async getProfile() { return (await me())?.profile ?? null; },
-    async signUp(email, password, p) {
-      const d = await get(); if (d.users.some(u => u.email === email.toLowerCase())) throw new Error('That email is already registered.');
-      const profile: Profile = { id: uid(), role: 'client', email: email.toLowerCase(), avatarPath: null, ...p };
-      d.users.push({ email: profile.email, password, profile }); d.session = profile.id; await save(); return profile;
-    },
-    async signIn(email, password) {
-      const d = await get(); const u = d.users.find(x => x.email === email.trim().toLowerCase() && x.password === password);
-      if (!u) throw new Error('Wrong email or password.'); d.session = u.profile.id; await save(); return u.profile;
-    },
-    async claimAdmin(code) {
-      const u = await me(); if (!u) throw new Error('Not signed in');
-      if (code.trim().toUpperCase() !== 'DEMO-ADMIN') throw new Error('Invalid admin code');
-      u.profile.role = 'admin'; await save(); return u.profile;
-    },
-    async adminCode() { return 'DEMO-ADMIN'; },
-    async regenerateAdminCode() { return 'DEMO-ADMIN'; },
-    async signOut() { const d = await get(); d.session = null; await save(); },
-    async updateProfile(patch) { const u = await me(); if (!u) throw new Error('Not signed in'); Object.assign(u.profile, patch); await save(); return u.profile; },
-    async load(profile) {
-      const d = await get(); const admin = profile.role === 'admin';
-      const strip = (o: Order): Order => admin ? o : { ...o, cogs: 0, items: o.items.map(i => ({ ...i, unitCost: 0 })) };
+    async load() {
+      const d = read();
+      const cur = open(d) || [...d.cycles].reverse()[0] || null;
+      if (cur) { refresh(d, cur); write(d); }
+      const id = cur?.id;
       return {
-        ...d.snap, settings: { ...d.snap.settings }, orders: d.snap.orders.filter(o => admin || o.customerId === profile.id).map(strip).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-        messages: d.snap.messages.filter(m => admin || m.customerId === profile.id), customers: admin ? d.users.filter(u => u.profile.role === 'client').map(u => u.profile) : [],
-        feedback: d.snap.feedback, ingredients: admin ? d.snap.ingredients : [], recipes: admin ? d.snap.recipes : [], expenses: admin ? d.snap.expenses : [],
-      };
+        title: d.title, logo: d.logo ?? null, background: d.bg ?? null, members: d.members.map(m => ({ ...m, linked: (d.linked ?? []).includes(m.id) || Object.values(d.links ?? {}).includes(m.id) || DEMO_USERS.some(u => !(d.links && u.id in d.links) && u.memberId === m.id) })), cycle: cur, eligible: id ? d.cm[id] || [] : [],
+        slots: d.slots.filter(s => s.cycleId === id), payouts: d.payouts.filter(p => p.cycleId === id),
+        contributions: d.contributions.filter(c => c.cycleId === id), audit: d.audit.slice(0, 50),
+        closedCycles: d.cycles.filter(c => c.status === 'CLOSED' && c.id !== id),
+        registrations: (d.regs ?? []).filter(r => r.status === 'PENDING'),
+        payments: (d.pays ?? []).filter(x => x.cycleId === id && (user.role !== 'MEMBER' || x.memberId === user.memberId)),
+        feed: (d.pays ?? []).filter(x => x.cycleId === id && (x.status === 'PENDING' || x.status === 'APPROVED')).map((x): FeedItem => ({ id: x.id, memberId: x.memberId, memberName: d.members.find(m => m.id === x.memberId)?.name ?? '?', month: x.month, method: x.method, amount: x.amount, status: x.status, submittedAt: x.submittedAt })),
+        payInfo: d.payInfo ?? null, payAccount: d.payAccount ?? null,
+        messages: (d.msgs ?? []).filter(x => x.fromId === user.id || x.toId === user.id || (x.toId === null && user.role === 'ADMIN')),
+        reminders: (d.reminders ?? []).filter(x => user.role !== 'MEMBER' || x.memberId === null || x.memberId === user.memberId),
+        msgCashier: !!d.msgCashier,
+        resetRequests: user.role === 'ADMIN' ? (d.resets ?? []).filter(r => r.status === 'PENDING').map(r => ({ id: r.id, userId: r.userId, name: r.name, phone: r.phone, requestedAt: r.requestedAt })) : [],
+        directory: DEMO_USERS.map(u => getDemoUser(u.id)!).filter(u => u.role !== 'MEMBER' || (user.role !== 'MEMBER' && u.memberId)).map(u => ({ id: u.id, name: u.name, role: u.role })),
+      } as Snapshot;
     },
-    async availability(from, to) {
-      const d = await get(); const out: DayInfo[] = [];
-      for (let x = from; x <= to; x = addDays(x, 1)) { const s = dayOf(d, x); out.push({ day: x, capacity: s.capacity, closed: s.closed, booked: booked(d, x) }); }
-      return out;
-    },
-    async placeOrder(dr) {
-      const d = await get(); const u = await me(); if (!u) throw new Error('Not signed in');
-      const dup = d.snap.orders.find(o => o.customerId === u.profile.id && o.id === 'k-' + dr.key); if (dup) return dup;
-      if (dr.date < todayISO()) throw new Error('date is in the past');
-      if (!u.profile.fullName || !u.profile.mobile || !u.profile.address) throw new Error('Complete your profile first.');
-      const s = dayOf(d, dr.date); const sched = s.closed || booked(d, dr.date) >= s.capacity ? 'for_negotiation' : 'requested';
-      const items = dr.items.map(i => {
-        const m = d.snap.menu.find(x => x.id === i.id && x.available); if (!m) throw new Error('An item is no longer available.');
-        if (i.qty < 1 || i.qty > 50) throw new Error('Invalid quantity.');
-        const unitCost = d.snap.recipes.filter(r => r.menuItemId === m.id).reduce((a, r) => a + r.qty * (d.snap.ingredients.find(g => g.id === r.ingredientId)?.unitCost ?? 0), 0);
-        return { menuItemId: m.id, name: m.name, qty: i.qty, unitPrice: m.price, unitCost: Math.round(unitCost * 100) / 100 };
-      });
-      const sub = items.reduce((a, i) => a + i.qty * i.unitPrice, 0); const prefix = 'EMB' + dr.date.replaceAll('-', '');
-      const o: Order = {
-        id: 'k-' + dr.key, code: `${prefix}-${String(d.snap.orders.filter(x => x.code.startsWith(prefix)).length + 1).padStart(3, '0')}`, customerId: u.profile.id, customerName: u.profile.fullName, mobile: u.profile.mobile, address: u.profile.address,
-        scheduledDate: dr.date, scheduledTime: dr.time, proposedDate: null, proposedTime: null, status: 'pending', scheduleStatus: sched, paymentMethod: dr.method, paymentStatus: (dr.proofPath || dr.pay) ? 'pending_verification' : 'unpaid', paymentProofPath: dr.proofPath ?? null,
-        subtotal: sub, deliveryFee: d.snap.settings.deliveryFee, total: sub + d.snap.settings.deliveryFee, cogs: items.reduce((a, i) => a + i.qty * i.unitCost, 0), note: dr.note, createdAt: new Date().toISOString(), deliveredAt: null, cashReceived: null, changeGiven: null, cashFor: dr.method !== 'gcash' ? (dr.cashFor ?? null) : null, paymentWallet: dr.pay?.wallet ?? null, paymentRef: dr.pay?.ref ?? null, paymentAmount: dr.pay?.amount ?? null, paymentPaidOn: dr.pay?.paidOn ?? null, paymentRejectReason: null, items,
-      };
-      d.snap.orders.unshift(o); await save(); return o;
-    },
-    async setOrderStatus(id, s: OrderStatus) { const d = await get(); const o = find(d, id); o.status = s; o.deliveredAt = s === 'delivered' ? (o.deliveredAt ?? new Date().toISOString()) : null; await save(); },
-    async collectPayment(id, p) { const d = await get(); const o = find(d, id); o.paymentMethod = p.method; o.paymentStatus = 'paid'; if (p.method === 'gcash') { o.paymentRef = (p.ref ?? '').toUpperCase(); o.paymentWallet = p.wallet ?? 'GCash'; o.paymentPaidOn = p.paidOn ?? null; o.paymentAmount = p.received; if (p.proofPath) o.paymentProofPath = p.proofPath; } o.cashReceived = p.method === 'cash' ? p.received : null; o.changeGiven = p.method === 'cash' ? p.change : null; await save(); },
-    async setPaymentStatus(id, s) { const d = await get(); find(d, id).paymentStatus = s; await save(); },
-    async attachProof(id, path) { const d = await get(); const o = find(d, id); o.paymentProofPath = path; o.paymentStatus = 'pending_verification'; await save(); },
-    async proposeReschedule(id, date, time) { const d = await get(); const o = find(d, id); o.proposedDate = date; o.proposedTime = time; o.scheduleStatus = 'for_negotiation'; await save(); },
-    async respondReschedule(id, accept) {
-      const d = await get(); const o = find(d, id); if (!o.proposedDate) throw new Error('No proposal to answer.');
-      if (accept) {
-        const s = dayOf(d, o.proposedDate); if (s.closed || booked(d, o.proposedDate, o.id) >= s.capacity) throw new Error('That date just filled up — please message the store.');
-        o.scheduledDate = o.proposedDate; o.scheduledTime = o.proposedTime ?? o.scheduledTime; o.scheduleStatus = 'confirmed';
+    addMember: n => tx(d => {
+      assertCan(user.role, 'member.manage');
+      const id = uid(); d.members.push({ id, name: n.trim(), archived: false, pendingDecision: !!open(d) });   // never silently joins the running cycle
+      log(d, 'member.add', { id, name: n });
+    }),
+    archiveMember: id => tx(d => {
+      assertCan(user.role, 'member.manage');
+      const m = d.members.find(x => x.id === id); if (m) m.archived = true;   // cycle membership, slots, payouts untouched
+      log(d, 'member.archive', { id });
+    }),
+    restoreMember: id => tx(d => { assertCan(user.role, 'member.manage'); const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member'); m.archived = false; log(d, 'member.restore', { id }); }),
+    renameMember: (id, name) => tx(d => {
+      assertCan(user.role, 'member.manage'); const n = name.trim().slice(0, 80); if (n.length < 2) throw new Error('Enter the full name (2 to 80 letters).');
+      const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member'); const old = m.name; m.name = n; log(d, 'member.rename', { id, from: old, to: n });
+    }),
+    deleteMember: id => tx(d => {
+      assertCan(user.role, 'member.manage'); const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member');
+      const used = Object.values(d.cm).some(l => l.includes(id)) || d.slots.some(x => x.memberId === id) || d.payouts.some(x => x.memberId === id) || d.contributions.some(x => x.memberId === id) || (d.pays ?? []).some(x => x.memberId === id) || (d.linked ?? []).includes(id) || Object.values(d.links ?? {}).includes(id) || DEMO_USERS.some(u => u.memberId === id);
+      if (used) throw new Error(`${m.name} has payments, a schedule or an account. Archive instead - the history is kept.`);
+      d.members = d.members.filter(x => x.id !== id); log(d, 'member.delete', { id, name: m.name });
+    }),
+    recordPayment: a => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const c = cyc(d, a.cycleId);
+      if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
+      if (!(d.cm[c.id] || []).includes(a.memberId)) throw new Error('Not a member of this cycle');
+      if (a.memberId === user.memberId) throw new Error('This is your own contribution. Use Pay my contribution, then approve it in Payment approvals.');
+      const amount = Math.round(Number(a.amount)); if (!(amount > 0)) throw new Error('Enter the amount that was paid');
+      const now = new Date().toISOString();
+      (d.pays ||= []).unshift({ id: uid(), cycleId: c.id, memberId: a.memberId, month: a.month, method: a.method, amount, reference: 'MANUAL', paidAt: todayISO(), status: 'APPROVED', submittedAt: now, decidedAt: now });
+      const total = d.pays.filter(x => x.cycleId === c.id && x.memberId === a.memberId && x.month === a.month && x.status === 'APPROVED').reduce((t, x) => t + x.amount, 0);
+      if (total >= c.contribution) {
+        const i = d.contributions.findIndex(k => k.cycleId === c.id && k.memberId === a.memberId && k.month === a.month);
+        const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: a.memberId, month: a.month, amount: c.contribution, status: 'PAID', method: a.method, paidOn: todayISO(), confirmedBy: user.id };
+        if (i >= 0) d.contributions[i] = row; else d.contributions.push(row);
       }
-      o.proposedDate = null; o.proposedTime = null; await save();
+      log(d, 'payment.manual', { member: a.memberId, month: a.month, amount, method: a.method, total });
+    }),
+    decideMember: (id, dec) => tx(d => {
+      assertCan(user.role, 'member.decide');
+      const c = open(d); const m = d.members.find(x => x.id === id); if (!m) throw new Error('Unknown member');
+      if (dec === 'CURRENT') { if (!c) throw new Error('No open cycle'); if (!d.cm[c.id].includes(id)) d.cm[c.id].push(id); if (c.status === 'DRAFT') c.scheduleFinal = false; }
+      m.pendingDecision = false; log(d, 'member.decide', { id, dec });
+    }),
+    createCycle: a => tx(d => {
+      assertCan(user.role, 'cycle.create');
+      if (open(d)) throw new Error('Close the current cycle first.');
+      const id = uid();
+      d.cycles.push({ id, name: a.name, status: 'DRAFT', startMonth: a.startMonth, payoutDay: a.payoutDay, dueDay: a.dueDay, reminderDays: a.reminderDays, perMonth: a.perMonth, contribution: a.contribution, scheduleFinal: false, reconciled: false, createdAt: new Date().toISOString() });
+      d.cm[id] = a.memberIds.filter(m => d.members.find(x => x.id === m && !x.archived));
+      log(d, 'cycle.create', { id, members: d.cm[id].length });
+    }),
+    saveSchedule: a => tx(d => {
+      assertCan(user.role, 'schedule.edit');
+      const c = cyc(d, a.cycleId);
+      if (c.status === 'CLOSED' || c.status === 'FOR_ADMIN_REVIEW') throw new Error(`Cycle is ${c.status}`);
+      const released = d.slots.filter(s => s.cycleId === c.id && s.status === 'RELEASED');
+      const relIds = new Set(released.map(s => s.memberId));
+      const next = [...released, ...a.slots.filter(s => !relIds.has(s.memberId)).map(s => ({ ...s, cycleId: c.id, status: 'SCHEDULED' as const, date: payoutDate(s.month, a.payoutDay) }))];
+      const v = validateSchedule(next, d.cm[c.id], a.perMonth);
+      const dup = v.errors.filter(e => e.includes('twice') || e.includes('Not an eligible'));
+      if (dup.length) throw new Error(dup[0]);
+      if (a.finalize && v.errors.length) throw new Error(v.errors[0]);
+      Object.assign(c, { startMonth: a.startMonth, payoutDay: a.payoutDay, dueDay: a.dueDay, reminderDays: a.reminderDays, perMonth: a.perMonth });
+      c.scheduleFinal = a.finalize ? true : c.status === 'DRAFT' ? false : c.scheduleFinal;
+      d.slots = d.slots.filter(s => s.cycleId !== c.id).concat(next);
+      log(d, 'schedule.save', { cycle: c.id, slots: next.length, finalized: a.finalize });
+    }),
+    activateCycle: id => tx(d => {
+      assertCan(user.role, 'cycle.activate');
+      const c = cyc(d, id); if (c.status !== 'DRAFT' || !c.scheduleFinal) throw new Error('Cycle must be DRAFT with a finalized schedule');
+      c.status = 'ACTIVE'; log(d, 'cycle.activate', { id });
+    }),
+    setContribution: a => tx(d => {
+      assertCan(user.role, 'contribution.confirm');
+      if (a.memberId === user.memberId) throw new Error('You cannot confirm your own contribution. Send it with Pay my contribution, then approve it in Payment approvals.');
+      const c = cyc(d, a.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('Cycle is not collecting');
+      const i = d.contributions.findIndex(x => x.cycleId === c.id && x.memberId === a.memberId && x.month === a.month);
+      const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: a.memberId, month: a.month, amount: c.contribution, status: a.status, method: a.method, paidOn: a.paidOn, confirmedBy: user.id };
+      if (i >= 0) d.contributions[i] = row; else d.contributions.push(row);
+      log(d, 'contribution.set', a);
+    }),
+    confirmPayout: a => tx(d => {
+      assertCan(user.role, 'payout.release');   // only CASHIER
+      const s = d.slots.find(x => x.id === a.slotId); if (!s) throw new Error('Unknown payout slot');
+      const c = cyc(d, s.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('Cycle is not running');
+      if (s.status === 'RELEASED' || d.payouts.some(p => p.cycleId === c.id && p.memberId === s.memberId)) throw new Error('Already released');
+      if (s.date > todayISO()) throw new Error(`Not ready for release until ${s.date}`);
+      const unpaid = (d.cm[c.id] || []).filter(m => !d.contributions.some(k => k.cycleId === c.id && k.memberId === m && k.month === s.month && k.status === 'PAID')).length;
+      if (unpaid) throw new Error(`Waiting for other members' payment (${unpaid} not paid for ${s.month})`);
+      const amount = payoutAmount(c, (d.cm[c.id] || []).length, s, d.slots, d.payouts);   // the month's pot shared by that month's recipients
+      d.payouts.push({ id: uid(), cycleId: c.id, slotId: s.id, memberId: s.memberId, scheduledMonth: s.month, scheduledDate: s.date, releasedOn: a.releasedOn, amount, cashierId: user.id, ref: a.ref?.trim() || undefined });
+      s.status = 'RELEASED'; refresh(d, c); log(d, 'payout.release', { member: s.memberId, amount, ref: a.ref });
+    }),
+    submitForReview: (id, note) => tx(d => {
+      assertCan(user.role, 'cycle.submitReview');
+      const c = cyc(d, id); const paid = new Set(d.payouts.filter(p => p.cycleId === id).map(p => p.memberId));
+      const waiting = (d.cm[id] || []).filter(m => !paid.has(m)).length;
+      if (waiting) throw new Error(`${waiting} eligible member(s) have not received an actual payout`);
+      c.status = 'FOR_ADMIN_REVIEW'; c.reconciled = true; c.reviewNote = note; log(d, 'cycle.submit_review', { id, note });
+    }),
+    rejectReview: (id, reason) => tx(d => {
+      assertCan(user.role, 'cycle.rejectReview'); const c = cyc(d, id);
+      if (c.status === 'FOR_ADMIN_REVIEW') { c.status = 'ACTIVE'; c.reconciled = false; } log(d, 'cycle.reject_review', { id, reason });
+    }),
+    closeCycle: id => tx(d => {
+      assertCan(user.role, 'cycle.close');   // only ADMIN
+      const c = cyc(d, id); if (c.status !== 'FOR_ADMIN_REVIEW' || !c.reconciled) throw new Error('Cycle must be FOR_ADMIN_REVIEW and reconciled');
+      c.status = 'CLOSED'; log(d, 'cycle.close', { id });
+    }),
+    setBranding: a => tx(d => { assertCan(user.role, 'settings.general'); if ('logo' in a) d.logo = a.logo ?? null; if ('background' in a) d.bg = a.background ?? null; log(d, 'settings.branding', Object.keys(a)); }),
+    submitPayment: async a => {
+      assertCan(user.role, 'payment.submit'); if (!user.memberId) throw new Error('Your account is not linked to a member yet. Ask the Admin to link it.');
+      const proof = a.proof ? await blobToDataUrl(a.proof) : undefined;   // (the app no longer sends a picture; kept for old data)
+      await tx(d => {
+        const c = cyc(d, a.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
+        const ref = a.reference.trim(), norm = (s: string) => s.replace(/[^a-z0-9]/gi, '').toLowerCase();
+        if (ref.length < 4) throw new Error('Enter the reference number from your receipt');
+        if (!(a.amount > 0)) throw new Error('Enter the amount you sent');
+        const all = d.pays ?? [];
+        if (all.some(x => x.status !== 'REJECTED' && norm(x.reference) === norm(ref))) throw new Error('That reference number was already used, or you already have a payment waiting for this month');
+        if (all.some(x => x.cycleId === c.id && x.memberId === user.memberId && x.month === a.month && x.status === 'PENDING')) throw new Error('That reference number was already used, or you already have a payment waiting for this month');
+        if (d.contributions.some(k => k.cycleId === c.id && k.memberId === user.memberId && k.month === a.month && k.status === 'PAID')) throw new Error('That month is already paid');
+        const id = uid(); (d.pays ||= []).unshift({ id, cycleId: c.id, memberId: user.memberId!, month: a.month, method: a.method, amount: a.amount, reference: ref, paidAt: a.paidAt, proofPath: proof ? id : undefined, status: 'PENDING', submittedAt: new Date().toISOString() });
+        if (proof) (d.proofs ||= {})[id] = proof; log(d, 'payment.submit', { id, month: a.month, amount: a.amount });
+      });
     },
-    async confirmSchedule(id) {
-      const d = await get(); const o = find(d, id); const s = dayOf(d, o.scheduledDate);
-      if (s.closed || booked(d, o.scheduledDate, o.id) >= s.capacity) throw new Error('Date is full or closed — propose another date.');
-      o.scheduleStatus = 'confirmed'; o.proposedDate = null; o.proposedTime = null; await save();
+    approvePayment: (id, force) => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
+      const c = cyc(d, s.cycleId); if (c.status !== 'ACTIVE' && c.status !== 'AWAITING_COMPLETION') throw new Error('This cycle is not collecting payments');
+      s.status = 'APPROVED'; s.decidedAt = new Date().toISOString();   // partial payments are counted; the month is PAID only when the approved payments add up to the contribution
+      const total = (d.pays ?? []).filter(x => x.cycleId === c.id && x.memberId === s.memberId && x.month === s.month && x.status === 'APPROVED').reduce((t, x) => t + x.amount, 0);
+      if (total >= c.contribution) {
+        const i = d.contributions.findIndex(k => k.cycleId === c.id && k.memberId === s.memberId && k.month === s.month);
+        const row: Contribution = { id: i >= 0 ? d.contributions[i].id : uid(), cycleId: c.id, memberId: s.memberId, month: s.month, amount: c.contribution, status: 'PAID', method: s.method, paidOn: s.paidAt ?? todayISO(), confirmedBy: user.id };
+        if (i >= 0) d.contributions[i] = row; else d.contributions.push(row);
+      }
+      log(d, 'payment.approve', { id, member: s.memberId, month: s.month, total });
+    }),
+    rejectPayment: (id, reason) => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const s = (d.pays ?? []).find(x => x.id === id && x.status === 'PENDING'); if (!s) throw new Error('Payment not found or already decided');
+      s.status = 'REJECTED'; s.decidedAt = new Date().toISOString(); s.rejectReason = reason.slice(0, 200); log(d, 'payment.reject', { id });
+    }),
+    proofUrl: async path => { const d = read(); const u = d.proofs?.[path]; if (!u) throw new Error('No picture saved'); return u; },
+    sendReminder: a => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const text = a.text.trim().slice(0, 400); if (text.length < 5) throw new Error('Write the reminder first.');
+      if (a.memberId && !d.members.some(m => m.id === a.memberId)) throw new Error('Unknown member');
+      (d.reminders ||= []).unshift({ id: uid(), memberId: a.memberId, month: a.month, text, sentAt: new Date().toISOString() }); log(d, 'reminder.send', { member: a.memberId ?? 'everyone', month: a.month });
+    }),
+    sendMessage: a => tx(d => {
+      const text = a.text.trim().slice(0, 400); if (text.length < 1) throw new Error('Write your message first.');
+      let toId = a.toId;
+      if (user.role === 'MEMBER') { if (toId && !(d.msgCashier && roleOf(d, toId) === 'CASHIER')) toId = null; }   // a member writes to the Admin (or the Cashier when the Admin allowed it)
+      else if (!toId && user.role === 'ADMIN') throw new Error('Choose who to write to.');
+      (d.msgs ||= []).unshift({ id: uid(), fromId: user.id, fromName: user.name, toId, toName: toId ? (a.toName || getDemoUser(toId)?.name || 'Member') : 'Admin', text, sentAt: new Date().toISOString() });
+    }),
+    setPayInfo: t => tx(d => { assertCan(user.role, 'contribution.confirm'); d.payInfo = t.slice(0, 600); log(d, 'settings.pay_info', {}); }),
+    setPayAccount: a => tx(d => {
+      assertCan(user.role, 'contribution.confirm'); const err = checkAccount(a); if (err) throw new Error(err);
+      const qr = a.qr?.trim() || null; if (qr) { const c = checkQrPayload(qr); if (!c.ok) throw new Error(c.error); }
+      d.payAccount = { method: a.method.trim(), name: a.name.trim(), number: normalizeNumber(a.number), qr, updatedAt: new Date().toISOString(), updatedBy: user.name }; log(d, 'settings.pay_account', { method: a.method, qr: !!qr });
+    }),
+    updateMyProfile: a => tx(d => {
+      const name = a.name.trim(); if (name.length < 2 || name.length > 80) throw new Error('Name must be 2-80 characters');
+      (d.prof ||= {})[user.id] = { name, phone: a.phone?.trim() || undefined }; log(d, 'profile.update', { user: user.id });
+    }),
+    listUsers: async () => { assertCan(user.role, 'users.manage'); const d = read(); return DEMO_USERS.map(u => ({ id: u.id, name: d.prof?.[u.id]?.name ?? u.name, phone: d.prof?.[u.id]?.phone, email: u.email, role: d.roles?.[u.id] ?? u.role, memberId: getDemoUser(u.id)?.memberId } as Profile)); },
+    setRole: (id, role) => tx(d => {
+      assertCan(user.role, 'users.manage'); if (id === user.id) throw new Error('You cannot change your own role');
+      const cur = d.roles?.[id] ?? DEMO_USERS.find(u => u.id === id)?.role; if (!cur) throw new Error('Unknown user');
+      const admins = DEMO_USERS.filter(u => (d.roles?.[u.id] ?? u.role) === 'ADMIN').length;
+      if (cur === 'ADMIN' && role !== 'ADMIN' && admins <= 1) throw new Error('There must be at least one Admin');
+      if (role === 'MEMBER') demote(d, id); else (d.roles ||= {})[id] = role;
+      tell(d, id, `Your role is now ${role[0] + role.slice(1).toLowerCase()}.`); log(d, 'role.change', { id, from: cur, to: role });
+    }),
+    setTempPassword: async id => {
+      assertCan(user.role, 'users.manage'); if (id === user.id) throw new Error('For your own account use Change password in My Profile.');
+      const d = read(); if (!getDemoUser(id)) throw new Error('Unknown user');
+      (d.resets ?? []).forEach(r => { if (r.userId === id) r.status = 'DONE'; }); log(d, 'password.temp', { id }); write(d);
+      const A = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', N = '23456789', pick = (s: string) => s[Math.floor(Math.random() * s.length)];
+      return Array.from({ length: 6 }, () => pick(A)).join('') + pick(N) + pick(N);
     },
-    async cancelOrder(id) { const d = await get(); const o = find(d, id); if (['delivered', 'cancelled'].includes(o.status)) throw new Error('Order cannot be cancelled.'); o.status = 'cancelled'; await save(); },
-    async saveMenuItem(m) {
-      const d = await get();
-      let id = m.id;
-      if (id) Object.assign(d.snap.menu.find(x => x.id === id)!, m);
-      else { id = uid(); d.snap.menu.push({ ...m, id, sortOrder: d.snap.menu.length + 1 }); }
-      await save(); return id;
-    },
-    async deleteMenuItem(id) { const d = await get(); d.snap.menu = d.snap.menu.filter(m => m.id !== id); d.snap.recipes = d.snap.recipes.filter(r => r.menuItemId !== id); await save(); },
-    async submitFeedback(orderId, f) {
-      const d = await get(); const u = await me(); const o = find(d, orderId);
-      if (!u || o.customerId !== u.profile.id) throw new Error('Not your order.'); if (o.status !== 'delivered') throw new Error('You can rate an order after it is delivered.');
-      if (d.snap.feedback.some(x => x.orderId === orderId)) throw new Error('You already rated this order.');
-      d.snap.feedback.unshift({ orderId, customerId: u.profile.id, customerName: u.profile.fullName.trim().replace(/^(\S+)\s+.*?(\S)\S*$/, '$1 $2.'), itemIds: o.items.map(x => x.menuItemId).filter(Boolean) as string[], rating: Math.min(5, Math.max(1, Math.round(f.rating))), satisfaction: f.satisfaction, comment: f.comment.trim().slice(0, 300), createdAt: new Date().toISOString() }); await save();
-    },
-    async saveIngredient(i) { const d = await get(); if (i.id) Object.assign(d.snap.ingredients.find(x => x.id === i.id)!, i); else d.snap.ingredients.push({ ...i, id: uid() }); await save(); },
-    async deleteIngredient(id) {
-      const d = await get(); if (d.snap.recipes.some(r => r.ingredientId === id)) throw new Error('Remove this ingredient from recipes first.');
-      d.snap.ingredients = d.snap.ingredients.filter(i => i.id !== id); await save();
-    },
-    async saveRecipe(menuItemId, lines) { const d = await get(); d.snap.recipes = [...d.snap.recipes.filter(r => r.menuItemId !== menuItemId), ...lines.map(l => ({ ...l, menuItemId }))]; await save(); },
-    async addExpense(e) { const d = await get(); d.snap.expenses.unshift({ ...e, id: uid() }); await save(); },
-    async deleteExpense(id) { const d = await get(); d.snap.expenses = d.snap.expenses.filter(e => e.id !== id); await save(); },
-    async setDay(day, capacity, closed) { const d = await get(); d.days[day] = { capacity, closed }; await save(); },
-    async sendMessage(customerId, orderId, body) {
-      const d = await get(); const u = await me();
-      d.snap.messages.push({ id: uid(), customerId, orderId, body, senderRole: u?.profile.role === 'admin' ? 'admin' : 'client', createdAt: new Date().toISOString(), readAt: null, deleted: false, reactions: {} }); await save();
-    },
-    async markThreadRead(customerId) {
-      const d = await get(); const u = await me(); const mine = u?.profile.role === 'admin' ? 'admin' : 'client'; let changed = false;
-      for (const m of d.snap.messages) if (m.customerId === customerId && m.senderRole !== mine && !m.readAt && !m.deleted) { m.readAt = new Date().toISOString(); changed = true; }
-      if (changed) await save();
-    },
-    async deleteMessage(id) {
-      const d = await get(); const u = await me(); const m = d.snap.messages.find(x => x.id === id); if (!m) return;
-      if (m.senderRole !== (u?.profile.role === 'admin' ? 'admin' : 'client')) throw new Error('You can only unsend your own messages.');
-      m.deleted = true; m.body = ''; m.reactions = {}; await save();
-    },
-    async reactMessage(id, emoji) {
-      const d = await get(); const u = await me(); const m = d.snap.messages.find(x => x.id === id); if (!m || m.deleted || !u) return;
-      const cur = m.reactions[u.profile.id]; const next = { ...m.reactions };
-      if (!emoji || emoji === cur) delete next[u.profile.id]; else next[u.profile.id] = emoji;
-      m.reactions = next; await save();
-    },
-    async saveGraphics(g) { const d = await get(); Object.assign(d.snap.settings, g); await save(); },
-    async saveBanner(b) { const d = await get(); Object.assign(d.snap.settings, { bannerPath: b.path, bannerTitle: b.title, bannerSubtitle: b.subtitle }); await save(); },
-    async saveSettings(s) { const d = await get(); Object.assign(d.snap.settings, s); await save(); },
-    async savePayment(x) { const d = await get(); if (!x.payCashEnabled && !x.payGcashEnabled) throw new Error('Keep at least one payment option on.'); Object.assign(d.snap.settings, x); await save(); },
-    async submitPayment(id, x) { const d = await get(); const o = find(d, id); Object.assign(o, { paymentMethod: 'gcash', cashFor: null, paymentWallet: x.wallet ?? 'GCash', paymentRef: x.ref.toUpperCase(), paymentAmount: x.amount, paymentPaidOn: x.paidOn, paymentProofPath: x.proofPath ?? o.paymentProofPath, paymentStatus: 'pending_verification', paymentRejectReason: null }); await save(); },
-    async rejectPayment(id, reason) { const d = await get(); const o = find(d, id); Object.assign(o, { paymentStatus: 'unpaid', paymentWallet: null, paymentRef: null, paymentAmount: null, paymentPaidOn: null, paymentRejectReason: reason || 'Payment could not be verified' }); await save(); },
-    async setCashFor(id, amount) { const d = await get(); find(d, id).cashFor = amount; await save(); },
-    async uploadMedia() { /* demo: the phone cache IS the storage */ },
-    async mediaUrl() { return null; },
-    async latestRelease() { return null; },          // updates are a live (Supabase) feature
-    async publishRelease() { throw new Error('Connect Supabase to publish app updates.'); },
-    subscribe(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    listCandidates: async () => { assertCan(user.role, 'staff.handover'); return DEMO_USERS.map(u => getDemoUser(u.id)!).filter(u => u.role === 'MEMBER' && u.memberId && u.id !== user.id).map((u): Profile => ({ id: u.id, name: u.name, role: 'MEMBER', memberId: u.memberId, hasLogin: true })); },
+    appointStaff: (id, role, stepDown) => tx(d => {
+      assertCan(user.role, 'staff.handover'); const t = getDemoUser(id);
+      if (!t || !t.memberId) throw new Error('Choose a member who has an account'); if (id === user.id) throw new Error('Choose someone else');
+      if (t.role !== 'MEMBER') throw new Error(`${t.name} is already ${t.role}`);
+      if (user.role === 'CASHIER' && role !== 'CASHIER') throw new Error('Only an Admin can appoint an Admin');
+      if (role === 'CASHIER') { DEMO_USERS.filter(u => u.id !== id && roleOf(d, u.id) === 'CASHIER').forEach(u => { demote(d, u.id); tell(d, u.id, 'You are no longer the Cashier. You are now an ordinary member. Thank you for your service.'); }); }
+      (d.roles ||= {})[id] = role; tell(d, id, role === 'CASHIER' ? 'You are now the Cashier of this Paluwagan.' : 'You are now an Admin of this Paluwagan.');
+      DEMO_USERS.filter(u => roleOf(d, u.id) === (role === 'CASHIER' ? 'ADMIN' : 'CASHIER')).forEach(u => tell(d, u.id, `${t.name} is now ${role === 'CASHIER' ? 'the Cashier' : 'an Admin'} (appointed by ${user.name}).`));
+      if (user.role === 'CASHIER' || stepDown) {
+        if (user.role === 'ADMIN' && DEMO_USERS.filter(u => roleOf(d, u.id) === 'ADMIN').length < 2) throw new Error('There must be at least one Admin');
+        demote(d, user.id);
+      }
+      log(d, 'role.appoint', { id, role, by: user.id });
+    }),
+    createLogin: async () => { throw new Error('Logins are created in the real app, not in the demo.'); },
+    updateLogin: async () => { throw new Error('Logins are changed in the real app, not in the demo.'); },
+    deleteLogin: async () => { throw new Error('Logins are deleted in the real app, not in the demo.'); },
+    setMsgCashier: on => tx(d => { assertCan(user.role, 'settings.general'); d.msgCashier = on; log(d, 'settings.msg_cashier', { on }); }),
+    linkMember: (id, memberId) => tx(d => {
+      assertCan(user.role, 'users.manage'); if (!DEMO_USERS.some(u => u.id === id)) throw new Error('Unknown user');
+      if (memberId && !d.members.some(x => x.id === memberId && !x.archived)) throw new Error('Member not found');
+      if (memberId && DEMO_USERS.some(u => u.id !== id && getDemoUser(u.id)?.memberId === memberId)) throw new Error('That member is already linked to another account');
+      (d.links ||= {})[id] = memberId; log(d, 'user.link', { id, memberId });
+    }),
+    approveRegistration: (regId, memberId) => tx(d => {
+      assertCan(user.role, 'member.manage');
+      const r = (d.regs ?? []).find(x => x.id === regId && x.status === 'PENDING'); if (!r) throw new Error('Registration not found or already decided');
+      let m = memberId;
+      if (!m) { m = uid(); d.members.push({ id: m, name: r.name, archived: false, pendingDecision: !!open(d) }); }
+      else if (!d.members.some(x => x.id === m && !x.archived)) throw new Error('Member not found');
+      else if ((d.linked ?? []).includes(m) || DEMO_USERS.some(u => u.memberId === m)) throw new Error('That member is already linked to an account');
+      (d.linked ||= []).push(m); r.status = 'APPROVED'; log(d, 'registration.approve', { regId, member: m });
+    }),
+    rejectRegistration: (regId, reason) => tx(d => {
+      assertCan(user.role, 'member.manage'); const r = (d.regs ?? []).find(x => x.id === regId && x.status === 'PENDING'); if (!r) throw new Error('Registration not found or already decided');
+      r.status = 'REJECTED'; log(d, 'registration.reject', { regId, reason: reason.slice(0, 200) });
+    }),
+    setTitle: t => tx(d => { assertCan(user.role, 'settings.general'); d.title = t.trim() || d.title; log(d, 'settings.title', { t }); }),
   };
 }
-export const DEMO_ADMIN = { email: 'admin@eatmate.demo', password: 'admin123' };
-export const DEMO_CLIENT = { email: 'juan@eatmate.demo', password: 'client123' };
+export { addMonths };
