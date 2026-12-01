@@ -5,7 +5,7 @@ import { Phone, Card } from '../components/Phone';
 import logo from '../assets/logo.png';
 import { useApp, Screen } from '../state/AppContext';
 import { can } from '../lib/permissions';
-import { APP_VERSION, DEVELOPER_CREDIT, SITE_URL } from '../config';
+import { APP_VERSION, DEVELOPER_CREDIT } from '../config';
 import { openUrl } from '../lib/updateCheck';
 import { checkNow } from '../lib/liveUpdate';
 
@@ -18,11 +18,7 @@ export default function Settings() {
   const update = async () => {
     const r = await checkNow();
     if (r.kind === 'updating') return notify(`Updating to v${r.version}…`);
-    if (r.kind === 'error') {
-      notify(r.message);
-      if (window.confirm(`${r.message}\\n\\nOpen the permanent download link to get the latest APK manually?`)) openUrl(SITE_URL);
-      return;
-    }
+    if (r.kind === 'error') return notify(r.message);
     if (r.kind === 'current') return notify(`You're up to date (v${APP_VERSION}).`);
     if (window.confirm(`Version ${r.info.version} needs a quick reinstall. Open the download page now?`)) openUrl(r.info.url);
   };
@@ -32,7 +28,6 @@ export default function Settings() {
     [KeyRound, 'Member logins (username & password)', () => go('logins'), can(user.role, 'users.manage')],
     [ArrowRightLeft, 'Turn over / Appoint Cashier or Admin', () => go('handover'), can(user.role, 'staff.handover')],
     [Download, 'Download links & QR', () => go('applinks'), staff],
-    [Download, 'Download / Update App (Permanent Link)', () => openUrl(SITE_URL), true],
     [Building2, 'Group Information', editTitle, can(user.role, 'settings.general')],            // Admin only
     [ImageIcon, 'Logo & Background', () => go('branding'), can(user.role, 'settings.general')],      // Admin only
     [CalendarCog, 'Payout Settings', () => go('payoutSettings'), staff],                           // Cashier full access, Admin read
