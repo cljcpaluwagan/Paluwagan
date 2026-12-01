@@ -2,7 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
-const out = 'dist/ocr'; mkdirSync(out, { recursive: true });
+const out = (process.argv[2] || "dist") + "/ocr"; mkdirSync(out, { recursive: true });
 const warn = m => console.warn('::warning::' + m + ' (the app still works; receipts must be typed by hand)');
 const worker = 'node_modules/tesseract.js/dist/worker.min.js';
 if (existsSync(worker)) cpSync(worker, join(out, 'worker.min.js')); else warn('tesseract worker not found');

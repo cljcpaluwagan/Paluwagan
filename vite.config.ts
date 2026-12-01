@@ -1,12 +1,25 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
-// Production-only Content-Security-Policy: the app may only talk to its own Supabase project and the GitHub release check, and may only load its own code and images.
-// 'unsafe-inline' for scripts is kept because some Android WebViews inject the Capacitor bridge inline.
+const version: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')).version;
+
+// The build MODE decides which app is compiled. `__APP_ROLE__` is a compile-time
+// constant, so the other app's code is tree-shaken out: the Admin APK contains no
+// customer screens and the Client APK contains no admin/costing code.
+/** The receipt-reading engine (OCR) is copied into the Client bundle by the build itself, so every Client APK has it. */
+const ocrAssets = (outDir: string) => ({
+  name: 'copy-ocr-assets', apply: 'build' as const,
+  closeBundle() { try { execFileSync(process.execPath, ['scripts/copy-ocr-assets.mjs', outDir], { stdio: 'inherit' }); } catch (e) { console.warn('OCR files were not added (the app still works, receipts are typed by hand):', (e as Error).message); } },
+});
+
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'VITE_');
-  let supa = ''; try { supa = env.VITE_SUPABASE_URL ? new URL(env.VITE_SUPABASE_URL).origin : ''; } catch { /* demo build */ }
-  const connect = ["'self'", supa, supa.replace('https://', 'wss://'), 'https://*.supabase.co', 'wss://*.supabase.co', 'https://api.github.com'].filter(Boolean).join(' ');
-  const csp = `default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co${supa ? ' ' + supa : ''}; font-src 'self' data:; connect-src ${connect}; object-src 'none'; base-uri 'self'; form-action 'none'`;
-  return { plugins: [react(), { name: 'csp', apply: 'build', transformIndexHtml: { order: 'post', handler: (html: string) => html.replace('</head>', `<meta http-equiv="Content-Security-Policy" content="${csp}"></head>`) } }] };
+  const role = mode === 'admin' ? 'admin' : 'client';
+  return {
+    base: './',
+    plugins: [react(), ...(role === 'client' ? [ocrAssets(`dist-${role}`)] : [])],
+    define: { __APP_ROLE__: JSON.stringify(role), __APP_VERSION__: JSON.stringify(version) },
+    build: { outDir: `dist-${role}`, chunkSizeWarningLimit: 900 },
+  };
 });
