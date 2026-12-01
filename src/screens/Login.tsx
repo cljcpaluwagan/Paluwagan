@@ -96,7 +96,7 @@ export default function Login() {
     catch { notify('Could not send the request. Check your internet and try again.'); } finally { setBusy(false); }
   };
   return (
-    <section className="phone login">
+    <section className="phone login" style={brand.bg ? { backgroundImage: `linear-gradient(rgba(3,10,35,.55),rgba(3,10,35,.74)), url(${brand.bg})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
       <div className="login-hero"><img className="login-logo" src={brand.logo || logo} alt="Paluwagan" /></div>
       <div className="login-content">
         <div className="login-form login-main">
