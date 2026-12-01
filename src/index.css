@@ -352,3 +352,45 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .update-progress-percent{font-size:21px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
 .update-progress-message{font-size:13px!important;color:#d7e9ff!important}
 @keyframes update-spin{to{transform:rotate(360deg)}}
+
+
+/* Screenshot-reference login and update UI polish: presentation-only overrides. */
+.login{
+  background-color:#03163e;
+  background-image:
+    radial-gradient(ellipse at 50% 27%,rgba(16,112,255,.32),transparent 54%),
+    linear-gradient(155deg,transparent 0 17%,rgba(24,121,255,.16) 18% 20%,transparent 21% 34%,rgba(26,144,255,.18) 35% 38%,transparent 39% 56%,rgba(40,130,255,.13) 57% 60%,transparent 61%),
+    linear-gradient(35deg,transparent 0 42%,rgba(60,170,255,.15) 43% 45%,transparent 46% 64%,rgba(24,112,255,.2) 65% 68%,transparent 69%),
+    linear-gradient(165deg,#020d2b 0%,#05265f 44%,#0646a4 72%,#031d4e 100%);
+}
+.login-hero{height:35%;min-height:190px;flex-basis:35%;padding:14px 8px 8px;background:radial-gradient(circle at 50% 45%,rgba(94,194,255,.42),transparent 68%);}
+.login-logo{width:min(65vw,245px);max-height:100%;object-fit:contain;filter:drop-shadow(0 10px 20px rgba(0,8,40,.55));}
+.login-content{padding:0 14px 9px;}
+.login-form.login-main{padding:18px 17px 16px;border-radius:27px;background:rgba(6,28,78,.48);border-color:rgba(153,211,255,.55);box-shadow:0 14px 35px rgba(0,8,35,.35),inset 0 1px 0 rgba(255,255,255,.18);}
+.login-form.login-main label{height:55px;min-height:55px;border-radius:15px;margin-bottom:11px;padding:0 14px;gap:12px;background:rgba(255,255,255,.13);border-color:rgba(184,220,255,.38);}
+.login-form.login-main label svg{width:22px;height:22px;}
+.login-form.login-main input{font-size:16px;}
+.login-form.login-main a{font-size:13px;margin:8px 0 10px;line-height:1.4;}
+.login-form.login-main .login-primary{height:51px;min-height:51px;max-height:51px;margin:7px 0 4px;border-radius:15px;font-size:18px;}
+.login-form.login-main .login-update-link{min-height:34px;padding:6px 14px;margin:9px 0 2px;border-radius:11px;font-size:12px;border-color:rgba(177,220,255,.4);background:rgba(255,255,255,.1);}
+.login-developer-footer{font-size:13px;bottom:calc(18px + env(safe-area-inset-bottom));}
+.update-modal{width:min(450px,100%);padding:25px 22px 22px;border-radius:26px;gap:14px;background:linear-gradient(145deg,rgba(7,63,157,.97),rgba(3,23,74,.98) 58%,rgba(6,65,174,.98));}
+.update-modal-icon{width:76px;height:76px;}
+.update-modal h2{font-size:22px;line-height:1.28;}
+.update-modal p{font-size:15px;line-height:1.5;}
+.update-version-row{padding:14px 10px;border-radius:16px;}
+.update-version-row small{font-size:13px;}
+.update-version-row strong{font-size:19px;}
+.update-now-button{height:51px;min-height:51px;max-height:51px;border-radius:17px;font-size:17px;}
+.update-progress-modal{gap:15px;}
+.update-progress-modal h2{font-size:22px;}
+.update-progress-modal .update-progress-track{height:16px;}
+.update-progress-percent{font-size:22px;}
+.update-progress-message{font-size:14px!important;line-height:1.45!important;}
+@media(max-height:700px){
+ .login-hero{height:30%;flex-basis:30%;min-height:155px;}
+ .login-form.login-main{padding:13px 14px;}
+ .login-form.login-main label{height:48px;min-height:48px;margin-bottom:8px;}
+ .login-form.login-main .login-primary{height:46px;min-height:46px;max-height:46px;}
+ .login-developer-footer{font-size:12px;padding-top:8px;}
+}
