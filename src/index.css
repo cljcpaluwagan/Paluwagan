@@ -296,18 +296,50 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 .update-modal-back{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,8,30,.72);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .update-modal{position:relative;width:min(440px,100%);padding:24px 22px 22px;border-radius:24px;background:linear-gradient(145deg,#123d91,#071d55 58%,#0646b4);border:1px solid rgba(100,190,255,.65);box-shadow:0 20px 55px rgba(0,0,0,.48),0 0 22px rgba(26,140,255,.22);color:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
 .update-modal-close{position:absolute;top:12px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
-.update-modal-icon{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#1ba9ff,#0755d9);border:2px solid #39d9ff;box-shadow:0 0 20px #14baff66;color:#fff}
+.update-modal-icon{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#1ba9ff,#0755d9);border:2px solid #39d9ff;box-shadow:0 0 20px #14baff66;color:#fff}.update-modal-icon svg{animation:update-arrow-spin 2.2s linear infinite}@keyframes update-arrow-spin{to{transform:rotate(360deg)}}
 .update-modal h2{font-size:21px;line-height:1.25;margin:2px 0 0;font-weight:750;color:#fff}.update-modal p{font-size:14px;line-height:1.5;margin:0;color:rgba(255,255,255,.9)}
 .update-version-row{width:100%;display:flex;align-items:center;justify-content:space-around;gap:10px;border:1px solid rgba(91,191,255,.75);border-radius:15px;background:rgba(2,18,66,.35);padding:12px 8px}.update-version-row div{display:flex;flex:1;flex-direction:column;gap:4px}.update-version-row small{font-size:12px;color:#d7e8ff}.update-version-row strong{font-size:18px;color:#fff}.update-version-row .latest-version{color:#ffe42e}.update-version-row>span{width:1px;height:36px;background:rgba(120,195,255,.65)}.update-notes{width:100%;max-height:100px;overflow:auto;text-align:left;font-size:12px;color:#dcecff;white-space:pre-wrap}
 .update-now-button{width:100%;height:46px;min-height:46px;max-height:46px;flex:none;border-radius:15px;border:1px solid #48dcff;background:linear-gradient(100deg,#08b8f3,#0874ed 65%,#1453d8);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;margin-top:2px;box-shadow:0 5px 16px rgba(0,102,255,.24);cursor:pointer}
 @media(max-width:380px){.update-modal{padding:22px 16px 18px}.update-modal h2{font-size:19px}.update-now-button{height:44px;min-height:44px;max-height:44px}}
 
-/* Update progress screen restored: actual download percent from Capgo updater events. */
-.update-progress-back{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(3,10,35,.72);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-.update-progress-card{width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:26px 22px;border-radius:24px;background:linear-gradient(145deg,#123d91,#071d55 58%,#0646b4);border:1px solid rgba(100,190,255,.65);box-shadow:0 20px 55px rgba(0,0,0,.4);color:#fff}
-.update-progress-icon{width:62px;height:62px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#1ba9ff,#0755d9);border:2px solid #39d9ff;box-shadow:0 0 20px #14baff66}
-.update-spin{animation:paluwagan-spin .9s linear infinite}
-.update-progress-card h2{font-size:21px;margin:0;color:#fff}.update-progress-card p{font-size:14px;line-height:1.45;margin:0;color:rgba(255,255,255,.9)}.update-progress-version{font-weight:700;color:#ffe42e!important}
-.update-progress-track{width:100%;height:10px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.2);border:1px solid rgba(120,195,255,.4)}.update-progress-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4aa3ff,#7ce0c3);transition:width .25s ease}
-.update-progress-percent{font-size:24px;color:#fff}.update-progress-card small{font-size:11px;color:rgba(225,240,255,.78)}
-[data-theme=light] .update-progress-card{background:#fff;color:#10244a;border-color:rgba(20,70,160,.25)}[data-theme=light] .update-progress-card h2,[data-theme=light] .update-progress-percent{color:#10244a}[data-theme=light] .update-progress-card p{color:#334d73}[data-theme=light] .update-progress-card small{color:#5b7295}[data-theme=light] .update-progress-track{background:#dbe7f8}
+
+/* Approved login UI refresh — presentation only; all auth/update handlers unchanged */
+.login{background:linear-gradient(160deg,#03102e 0%,#063575 48%,#0758b4 78%,#031b49 100%);}
+.login-hero{height:34%;min-height:190px;flex:0 0 34%;display:flex;align-items:center;justify-content:center;padding:12px 0 0;background:radial-gradient(circle at 50% 45%,rgba(95,190,255,.32),transparent 66%);}
+.login-logo{width:min(58vw,220px);max-height:100%;object-fit:contain;}
+.login-content{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;padding:0 14px 8px;}
+.login-form.login-main{margin:0;border-radius:25px;padding:16px 16px 14px;flex:0 0 auto;display:flex;flex-direction:column;gap:0;background:rgba(8,28,78,.54);border:1px solid rgba(153,210,255,.45);box-shadow:0 14px 32px rgba(0,8,35,.28),inset 0 1px 0 rgba(255,255,255,.13);}
+.login-form.login-main label{height:47px;min-height:47px;border-radius:13px;margin:0 0 10px;padding:0 12px;gap:10px;background:rgba(255,255,255,.12);border:1px solid rgba(176,216,255,.28);}
+.login-form.login-main label svg{width:19px;height:19px;flex:none;color:#d4eaff;}
+.login-form.login-main input{font-size:15px;color:#fff;}
+.login-form.login-main input::placeholder{color:rgba(235,246,255,.82);}
+.login-form.login-main a{font-size:12px;margin:7px 0 9px;line-height:1.35;text-align:center;}
+.login-form.login-main .login-primary{width:100%;height:43px;min-height:43px;max-height:43px;margin:5px 0 2px;border-radius:13px;border:1px solid rgba(90,220,255,.65);background:linear-gradient(100deg,#0bb8ef,#0878ed 65%,#1657dc);font-size:16px;font-weight:750;box-shadow:0 5px 14px rgba(0,105,255,.22);}
+.login-form.login-main .login-update-link{display:inline-flex;align-self:center;align-items:center;justify-content:center;width:auto;min-height:29px;padding:5px 12px;margin:7px 0 1px;border-radius:9px;border:1px solid rgba(170,215,255,.25);background:rgba(255,255,255,.07);font-size:11px;font-weight:600;text-decoration:none;}
+.login-form.login-main .login-dl{margin:5px 0;}
+.login-developer-footer{margin-top:auto;padding:13px 4px 5px;text-align:center;color:#fff;font-size:11px;line-height:1.35;flex:none;text-shadow:0 1px 4px rgba(0,0,0,.85);}
+@media(max-height:700px){.login-hero{height:30%;flex-basis:30%;min-height:155px}.login-form.login-main{padding:12px 14px}.login-form.login-main label{height:43px;min-height:43px;margin-bottom:8px}.login-developer-footer{padding-top:8px}}
+[data-theme="light"] .login-form.login-main{background:rgba(255,255,255,.55);color:#10244a;border-color:rgba(255,255,255,.88)}
+[data-theme="light"] .login-form.login-main label{background:rgba(255,255,255,.76);border-color:rgba(255,255,255,.95)}
+[data-theme="light"] .login-form.login-main input,[data-theme="light"] .login-form.login-main label,[data-theme="light"] .login-form.login-main a{color:#10244a}
+[data-theme="light"] .login-form.login-main input::placeholder{color:#587096}
+[data-theme="light"] .login-form.login-main label svg{color:#0a65d8}
+[data-theme="light"] .login-developer-footer{color:#10244a;text-shadow:0 1px 2px rgba(255,255,255,.8);}
+
+
+/* Footer correction: plain text anchored at the bottom of the login screen, no card. */
+.login-developer-footer{
+  position:absolute; left:12px; right:12px;
+  bottom:calc(18px + env(safe-area-inset-bottom));
+  margin:0; padding:0; background:transparent; border:0; border-radius:0;
+  color:#fff !important; opacity:1 !important; filter:none !important;
+  text-align:center; font-size:12px; font-weight:600; line-height:1.35;
+  letter-spacing:.15px; text-shadow:0 1px 3px rgba(0,0,0,.82) !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  z-index:2;
+}
+[data-theme="light"] .login-developer-footer{
+  color:#10244a !important; text-shadow:0 1px 2px rgba(255,255,255,.9) !important;
+}
+.update-refresh-animated svg{animation:paluwagan-update-spin 2.2s linear infinite; transform-origin:center;}
+@keyframes paluwagan-update-spin{to{transform:rotate(360deg)}}
