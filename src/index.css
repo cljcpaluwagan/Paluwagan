@@ -327,18 +327,19 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 [data-theme="light"] .login-developer-footer{color:#10244a;text-shadow:0 1px 2px rgba(255,255,255,.8);}
 
 
-/* Final UI correction: readable developer footer and animated update icon. Presentation only. */
+/* Footer correction: plain text anchored at the bottom of the login screen, no card. */
 .login-developer-footer{
+  position:absolute; left:12px; right:12px;
+  bottom:calc(18px + env(safe-area-inset-bottom));
+  margin:0; padding:0; background:transparent; border:0; border-radius:0;
   color:#fff !important; opacity:1 !important; filter:none !important;
-  font-size:12px; font-weight:600; letter-spacing:.15px;
-  text-shadow:0 1px 2px rgba(0,0,0,.8) !important;
-  background:rgba(4,22,64,.30); border:1px solid rgba(180,220,255,.18);
-  border-radius:12px; padding:10px 12px 12px; margin: auto 14px 12px;
+  text-align:center; font-size:12px; font-weight:600; line-height:1.35;
+  letter-spacing:.15px; text-shadow:0 1px 3px rgba(0,0,0,.82) !important;
   backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  z-index:2;
 }
 [data-theme="light"] .login-developer-footer{
-  color:#10244a !important; text-shadow:none !important;
-  background:rgba(255,255,255,.76); border-color:rgba(20,80,150,.18);
+  color:#10244a !important; text-shadow:0 1px 2px rgba(255,255,255,.9) !important;
 }
 .update-refresh-animated svg{animation:paluwagan-update-spin 2.2s linear infinite; transform-origin:center;}
 @keyframes paluwagan-update-spin{to{transform:rotate(360deg)}}
