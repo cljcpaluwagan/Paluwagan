@@ -343,12 +343,3 @@ select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
 }
 .update-refresh-animated svg{animation:paluwagan-update-spin 2.2s linear infinite; transform-origin:center;}
 @keyframes paluwagan-update-spin{to{transform:rotate(360deg)}}
-
-/* Approved system-update progress UI */
-.update-progress-modal{gap:14px}
-.update-progress-icon{animation:update-spin 1.6s linear infinite}
-.update-progress-track{width:100%;height:14px;border-radius:999px;overflow:hidden;background:rgba(3,15,60,.7);border:1px solid rgba(82,197,255,.8);box-shadow:inset 0 2px 5px rgba(0,0,0,.25)}
-.update-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#05c7ff,#0876ff,#21d8ff);box-shadow:0 0 12px rgba(0,198,255,.55);transition:width .25s ease}
-.update-progress-percent{font-size:21px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
-.update-progress-message{font-size:13px!important;color:#d7e9ff!important}
-@keyframes update-spin{to{transform:rotate(360deg)}}
