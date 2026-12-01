@@ -22,7 +22,7 @@ export async function decodeQrImage(file: Blob): Promise<string | null> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-/** Gives the member the QR picture. In the app it opens the phone's share sheet (Save to Gallery / Files / open in GCash); in a browser it downloads. */
+/** Gives the customer the QR picture. In the app it opens the phone's share sheet (Save to Gallery / Files / open in GCash); in a browser it downloads. */
 export async function saveQr(dataUrl: string, name: string): Promise<void> {
   const file = `${name.replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 40) || 'payment-qr'}.png`;
   if (Capacitor.isNativePlatform()) {
